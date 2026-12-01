@@ -43,6 +43,7 @@ import path from 'node:path';
 import { REPOSITORY_ROOT } from './config.mjs';
 import { readDeploymentRecord } from './deployment-record.mjs';
 import { loadDeployedProgram } from './network-program.mjs';
+import { readRoleKeysForNetwork } from './role-keys.mjs';
 import { openNetworkSession, runAsScript } from './session.mjs';
 import { clearWallet, createHolder } from '../../protocol/clearance.mjs';
 import { bindPolicy } from '../../protocol/bind-policy.mjs';
@@ -98,7 +99,7 @@ async function main() {
   try {
     const record = readDeploymentRecord(session.network.name);
     if (record === null) throw new Error(`Nothing is deployed on "${session.network.name}" yet. Next step: npm run deploy`);
-    const program = await loadDeployedProgram({ chain: session.chain, record, programConfig: readJson('config/program.json') });
+    const program = await loadDeployedProgram({ chain: session.chain, record, programConfig: readJson('config/program.json'), roleKeys: readRoleKeysForNetwork(session.network) });
     console.log(`Program found on ${session.network.name}: ClearanceRegistry at ${program.addresses.ClearanceRegistry}`);
 
     const holder = createHolder(program, { subjectId: subject.id, wallet: subject.wallet });

@@ -43,11 +43,20 @@ export const LOCAL_STATE_FOLDER = path.join(DEPLOY_FOLDER, '.local-state');
 export const COMPILED_CONTRACT_COPIES_FOLDER = path.join(DEPLOY_FOLDER, '.compiled-contracts');
 
 // ---- Where the deployer's seed is read from ---------------------------------
-// Only the PATH is here. The seed itself is read at run time by seed-file.mjs
-// and is never printed or written anywhere.
-const DEFAULT_DEPLOYER_SEED_FILE = '/home/js/utils_Midnight/preProd-Wallets/tdust-secrets/sarah.seed';
+// Only the PATH is configured, never the seed itself, and there is NO
+// default: a committed default would be one machine's private path made
+// public (and a seed file must live outside the repository anyway). The
+// local rehearsal chain is the exception — it does not need this setting,
+// because it has its own public genesis seed (seed-file.mjs).
 export function deployerSeedFilePath() {
-  return process.env.CRYPTOSURE_DEPLOYER_SEED_FILE || DEFAULT_DEPLOYER_SEED_FILE;
+  const configured = process.env.CRYPTOSURE_DEPLOYER_SEED_FILE;
+  if (!configured) {
+    throw new Error(
+      'CRYPTOSURE_DEPLOYER_SEED_FILE is not set, and there is no default: the path to your seed file must be named explicitly.\n' +
+      'Next step: set CRYPTOSURE_DEPLOYER_SEED_FILE to the path of a file OUTSIDE this repository whose last line is the 64-hex-character seed. deploy/.env (git-ignored) is the usual place; see deploy/.env.example.'
+    );
+  }
+  return configured;
 }
 /** True when the person running the script named a seed file themselves. */
 export function deployerSeedFileWasChosenExplicitly() {

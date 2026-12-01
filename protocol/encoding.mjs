@@ -72,7 +72,10 @@ export function derivePolicyRef(policyDocument) {
 }
 
 // DEMO ONLY: a secret key derived from a label so runs are repeatable. A real
-// key is generated on the owner's device and never leaves it.
+// key is generated on the owner's device and never leaves it. Anyone who has
+// read this public repository can rebuild these keys, so deploy/ refuses them
+// on every public network (deploy/src/role-keys.mjs); they are for the local
+// stand-in and the local rehearsal chain only.
 export function deriveDemoSecretKey(label) {
   return Uint8Array.from(createHash('sha256').update(`cryptosure:demo-secret-key:${label}`, 'utf8').digest());
 }

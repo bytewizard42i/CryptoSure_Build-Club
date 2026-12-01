@@ -38,7 +38,8 @@ import path from 'node:path';
 import { REPOSITORY_ROOT, compilerVersionsOfBuild, installedSdkVersions } from './config.mjs';
 import { CONTRACT_NAMES_IN_DEPLOY_ORDER } from './compiled-contracts.mjs';
 import { createDeploymentRecord, deploymentRecordPath, readDeploymentRecord, saveDeploymentRecord } from './deployment-record.mjs';
-import { addressesFromRecord, createDemoRoleHolders, createRoleKeyFunction, listWiringSteps, validateProgramConfig } from './network-program.mjs';
+import { addressesFromRecord, createRoleKeyFunction, listWiringSteps, validateProgramConfig } from './network-program.mjs';
+import { assertRecordMatchesRoleKeys, publicRoleKeysForRecord, readRoleKeysForNetwork } from './role-keys.mjs';
 import { openNetworkSession, runAsScript } from './session.mjs';
 import { readProofServerHealth } from './check-status.mjs';
 
@@ -99,6 +100,11 @@ async function main() {
   try {
     const { network, wallet, chain } = session;
 
+    // The keys that will control the program: external files on a public
+    // network, demo keys on the local rehearsal chain (see role-keys.mjs).
+    const roleKeys = readRoleKeysForNetwork(network);
+    const roleKeyOf = await createRoleKeyFunction();
+
     const record = readDeploymentRecord(network.name) ?? createDeploymentRecord({
       networkName: network.name,
       deployerAddress: wallet.unshieldedAddress,
@@ -106,7 +112,8 @@ async function main() {
         ...compilerVersionsOfBuild(),
         proofServer: (await readProofServerHealth()).version,
         packages: installedSdkVersions()
-      }
+      },
+      roleKeys: publicRoleKeysForRecord(roleKeys, roleKeyOf)
     });
     if (record.deployerAddress !== wallet.unshieldedAddress) {
       throw new Error(
@@ -114,15 +121,15 @@ async function main() {
         'Next step: use the same seed file as before, or move the old record aside deliberately.'
       );
     }
-
-    const roleHolders = createDemoRoleHolders();
-    const roleKeyOf = await createRoleKeyFunction();
+    // Refuse to resume a deployment made with different role keys BEFORE
+    // any transaction is sent.
+    assertRecordMatchesRoleKeys(record, roleKeys, roleKeyOf);
 
     console.log(`\nContracts${onlyFirstContract ? ' (--only-first: just the first one)' : ''}:`);
     await deployMissingContracts({
       chain,
       record,
-      adminRoleKey: roleKeyOf(roleHolders.admin),
+      adminRoleKey: roleKeyOf(roleKeys.admin),
       contractNames: onlyFirstContract ? CONTRACT_NAMES_IN_DEPLOY_ORDER.slice(0, 1) : CONTRACT_NAMES_IN_DEPLOY_ORDER
     });
     if (onlyFirstContract) {
@@ -134,8 +141,8 @@ async function main() {
     await sendMissingWiringSteps({
       chain,
       record,
-      steps: listWiringSteps(programConfig, { roleKeyOf, operators: roleHolders.operators }),
-      admin: roleHolders.admin
+      steps: listWiringSteps(programConfig, { roleKeyOf, operators: roleKeys.operators }),
+      admin: roleKeys.admin
     });
 
     console.log(`\nThe program is deployed and wired on ${network.name}.`);

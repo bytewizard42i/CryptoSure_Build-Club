@@ -60,23 +60,20 @@ const CLOCK_SAFETY_MARGIN_SECONDS = 30;
 const FAILED_ASSERT_PATTERN = /failed assert:\s*/i;
 
 // ----------------------------------------------------------------------------
-// Throttle-aware retry
+// The block-write limit: explain it once, never retry it
 // ----------------------------------------------------------------------------
-// Midnight nodes rate-limit each account (pallet_throttle): too many bytes in
-// too short a window and the node rejects a transaction AT VALIDATION with
+// A Midnight node refuses an oversized transaction AT VALIDATION with
 // "1010: Invalid Transaction: Transaction would exhaust the block limits".
-// A validation rejection never reached a block, so re-sending the SAME
-// transaction later is safe: nothing was applied, nothing can be applied
-// twice. Large deploy transactions are the ones most likely to hit the cap,
-// and the cap refills with time, so the right answer is to wait and try
-// again rather than to fail the whole deployment run.
-const THROTTLE_REJECTION_PATTERN = /exhaust the block limits/i;
-
-// How long to wait before trying again, and how many times. The window length
-// is not documented, so these are generous: worst case one transaction waits
-// about fifteen minutes before the run gives up.
-const THROTTLE_RETRY_DELAY_MS = 65_000;
-const THROTTLE_RETRY_ATTEMPTS = 15;
+// That is the per-block `bytesWritten` budget (50,000), NOT a per-account
+// rate limit: the account throttle cannot even apply here, because our
+// transactions reach the node unsigned and the throttle skips unsigned
+// ones. The same transaction is the same size every time, so retrying can
+// only produce the same refusal — an earlier version of this file retried
+// it fifteen times (~15 minutes) on the mistaken diagnosis that it was
+// throttling. The mentor review of 4b06936 measured that; deploy/THROTTLE.md
+// has the corrected numbers. The right answer is to fail at once, saying
+// what the limit is and what to do.
+const BLOCK_LIMIT_REJECTION_PATTERN = /exhaust the block limits/i;
 
 /** Every message in an error's cause chain, concatenated, for pattern checks. */
 function deepErrorText(error) {
@@ -87,30 +84,29 @@ function deepErrorText(error) {
   return parts.join(' | ');
 }
 
-function isThrottleRejection(error) {
-  return THROTTLE_REJECTION_PATTERN.test(deepErrorText(error));
-}
-
-const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+/** The block-limit refusal, identifiable at a call site (its cause is the node's error). */
+export class BlockLimitRejectionError extends Error {}
 
 /**
- * Run `operation`, retrying when - and only when - the node rejects it at
- * validation for exhausting the per-account throttle. Any other error
- * (a contract assert, a missing proof server, a real failure) is thrown
- * straight away: retrying those would only waste time and hide the cause.
+ * Run `operation` exactly ONCE. If it fails with the "exhaust the block
+ * limits" refusal, throw a BlockLimitRejectionError that explains what the
+ * limit really is and where the remedy lives — keeping the node's error as
+ * `cause` so nothing is hidden. Any other error passes through untouched.
  */
-async function withThrottleRetry(label, operation) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (!isThrottleRejection(error) || attempt >= THROTTLE_RETRY_ATTEMPTS) throw error;
-      console.log(
-        `  throttle: the node is rate-limiting this account; waiting ` +
-        `${THROTTLE_RETRY_DELAY_MS / 1000}s before retry ${attempt + 1}/${THROTTLE_RETRY_ATTEMPTS} of ${label}`
-      );
-      await sleep(THROTTLE_RETRY_DELAY_MS);
-    }
+export async function withBlockLimitDiagnosis(label, operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!BLOCK_LIMIT_REJECTION_PATTERN.test(deepErrorText(error))) throw error;
+    throw new BlockLimitRejectionError(
+      `The node refused ${label} at validation: "1010: Invalid Transaction: Transaction would exhaust the block limits".\n` +
+      'Retrying cannot help: the same transaction is the same size every time. This is the per-block `bytesWritten`\n' +
+      'limit (50,000), not rate limiting. For a deploy the usual cause is too many exported circuits, since each one\n' +
+      'adds a verifier key to the deploy transaction.\n' +
+      'Next step: see deploy/THROTTLE.md (merge near-duplicate circuits, or deploy with fewer keys and insert the\n' +
+      'rest by maintenance transactions).',
+      { cause: error }
+    );
   }
 }
 
@@ -187,7 +183,7 @@ export class NetworkChain {
    */
   async deploy(contractName, ...constructorArguments) {
     const loaded = await loadCompiledContract(contractName);
-    const deployed = await withThrottleRetry(`deploy ${contractName}`, () => deployContract(this.#providerFactory.forContract(loaded), {
+    const deployed = await withBlockLimitDiagnosis(`deploy ${contractName}`, () => deployContract(this.#providerFactory.forContract(loaded), {
       compiledContract: loaded.compiledContract,
       // The constructor reads no witnesses; an empty private state is stored
       // so later calls have a slot to overwrite.
@@ -254,8 +250,11 @@ export class NetworkChain {
 
     let finalized;
     try {
-      finalized = await withThrottleRetry(`${entry.name}.${circuitName}`, () => callTransaction(...circuitArguments));
+      finalized = await withBlockLimitDiagnosis(`${entry.name}.${circuitName}`, () => callTransaction(...circuitArguments));
     } catch (error) {
+      // The block-limit diagnosis is already the message a person needs;
+      // rethrow it as-is. The node's error is still reachable via `cause`.
+      if (error instanceof BlockLimitRejectionError) throw error;
       const failedAssert = findFailedAssert(error);
       if (failedAssert !== null) throw new ContractRejectedError(contractRejectionMessage(failedAssert));
       // Anything else (no DUST, proof server down, node refused) is NOT the

@@ -20,7 +20,8 @@ import { CONTRACT_NAMES_IN_DEPLOY_ORDER, loadCompiledContract, provableCircuitNa
 import { WITNESSES } from '../src/witnesses.mjs';
 import { readDeployerSeedHex } from '../src/seed-file.mjs';
 import { deriveWalletKeys, formatTokenAmount } from '../src/wallet.mjs';
-import { createDemoRoleHolders, createRoleKeyFunction, listWiringSteps, validateProgramConfig } from '../src/network-program.mjs';
+import { createRoleKeyFunction, listWiringSteps, validateProgramConfig } from '../src/network-program.mjs';
+import { createDemoRoleKeys } from '../src/role-keys.mjs';
 
 const programConfig = JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, 'config', 'program.json'), 'utf8'));
 
@@ -43,8 +44,8 @@ test('every compiled contract loads with witnesses attached and exposes derive_r
 });
 
 test('the wiring plan has the same 19 steps as protocol/program.mjs, with unique stable ids', async () => {
-  const roleHolders = createDemoRoleHolders();
-  const steps = listWiringSteps(programConfig, { roleKeyOf: await createRoleKeyFunction(), operators: roleHolders.operators });
+  const roleKeys = createDemoRoleKeys();
+  const steps = listWiringSteps(programConfig, { roleKeyOf: await createRoleKeyFunction(), operators: roleKeys.operators });
   const stepIds = steps.map((step) => step.id);
   assert.equal(new Set(stepIds).size, stepIds.length);
   assert.deepEqual(stepIds, [

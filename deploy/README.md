@@ -8,12 +8,15 @@ holder.
 
 It has its own `package.json` so the repository root stays dependency-light.
 
-> **Where things stand (26 Nov 2026).** The whole flow has been run end to end on
-> a **local rehearsal chain** (same node, indexer and proof server versions as the
-> public networks, real proofs, real cross-contract calls). It has **not** been
-> deployed to **Preview** yet, for one reason: the deployer wallet has no tNIGHT
-> there, and the faucet needs a person to complete a captcha.
-> Address to fund: `mn_addr_preview17jsz4gpr2t3qsw3nmw2hert4tc0ltu84d86lnc45rjgv4cp8muwsxqpqgh`
+> **Where things stand (updated after the mentor review of 4b06936, issue #1).**
+> The whole flow ran end to end twice. On a **local rehearsal chain** (same node,
+> indexer and proof server versions as the public networks, real proofs, real
+> cross-contract calls). And on **Preview** in Nov 2026: the wallet was funded,
+> all eight contracts were deployed and wired, and one clearance plus a policy
+> binding ran end to end. **But** that Preview deployment used the public demo
+> role keys — keys anyone can rebuild from this repository — so it is **retired**
+> (see [deployments/archive/README.md](deployments/archive/README.md)).
+> A redeployment with role keys kept outside the repo is pending.
 > See [What has actually been run](#what-has-actually-been-run).
 
 ## The pieces, in plain words
@@ -35,8 +38,9 @@ It has its own `package.json` so the repository root stays dependency-light.
    cd deploy
    npm ci          # "ci" = clean install, exactly what package-lock.json says
    ```
-4. **The deployer seed file.** A file *outside the repository* whose last line is the wallet's 64-hex-character seed. The scripts read the path from `CRYPTOSURE_DEPLOYER_SEED_FILE` (default `/home/js/utils_Midnight/preProd-Wallets/tdust-secrets/sarah.seed`). The seed is never printed, logged or written anywhere by these scripts.
-5. **Start the proof server** (once; it keeps running):
+4. **The deployer seed file.** A file *outside the repository* whose last line is the wallet's 64-hex-character seed. The scripts read the path from `CRYPTOSURE_DEPLOYER_SEED_FILE` — **required on public networks, with no default** (the old hard-coded default pointed at one machine and has been removed). The seed is never printed, logged or written anywhere by these scripts. On the local rehearsal chain the built-in public genesis seed is used instead and this variable is not needed.
+5. **The role keys.** On a public network the admin, operator and wallet-hash keys come from seven files *outside the repository*, named by `CRYPTOSURE_ROLE_KEYS_FOLDER` — **required, with no default**. Generate them with `npm run generate-role-keys -- --folder <path outside the repo>`. On the local chain the built-in demo keys are used and this variable is not needed. See [Role keys](#role-keys).
+6. **Start the proof server** (once; it keeps running):
    ```bash
    # -d            run in the background ("detached")
    # --name        a name so we can refer to it later
@@ -50,7 +54,7 @@ It has its own `package.json` so the repository root stays dependency-light.
    Later: `docker stop cryptosure-proof-server` to stop it, `docker start cryptosure-proof-server` to start it again, `docker logs cryptosure-proof-server` to read its log.
    (Proof server 9.x takes no `--network` argument; older versions did.)
 
-Optional settings are listed in [`.env.example`](.env.example). Copy it to `.env` (git-ignored) if you need any; the npm scripts load `.env` when it exists.
+Settings are listed in [`.env.example`](.env.example). Copy it to `.env` (git-ignored) if you need any; the npm scripts load `.env` when it exists. On a public network the two required settings are `CRYPTOSURE_DEPLOYER_SEED_FILE` and `CRYPTOSURE_ROLE_KEYS_FOLDER`.
 
 ## The steps
 
@@ -104,7 +108,7 @@ The off-chain answers are still **mock** (`protocol/providers/mock-providers.mjs
 
 ### `npm test`
 
-28 tests, no network needed: the wallet signer (15), the browser-connector adapter against a fake wallet (5), and the tooling (8).
+Tests need no network: the wallet signer (15), the browser-connector adapter against a fake wallet (5), the tooling, and the role-key rules.
 
 ## Rehearsing on a local chain
 
@@ -119,6 +123,23 @@ npm run local:down                             # stop it and erase the local cha
 
 On the local network the scripts use the publicly known genesis test seed (see `src/config.mjs`), not your seed file. The proof server is the same container as above.
 
+## Role keys
+
+Seven secret keys control a deployed program: one admin, one operator per check (five), and the wallet-hash key. On a public network they are **required** and read from files *outside* this repository:
+
+```bash
+# 1. Generate the seven files in a folder outside the repo (fresh random
+#    keys, folder mode 700, files mode 600, never overwrites):
+npm run generate-role-keys -- --folder /path/outside/the/repo/role-keys
+
+# 2. Point the scripts at the folder in deploy/.env:
+#    CRYPTOSURE_ROLE_KEYS_FOLDER=/path/outside/the/repo/role-keys
+```
+
+The folder must never be inside this repository — the scripts refuse that. Each `.key` file's last line is the 64-hex secret; the lines above are comments, and error messages name the file, never the contents. The deployment record stores only the *public* role keys, so a later run refuses to resume a deployment made with different keys.
+
+On the local rehearsal chain the built-in demo keys are used automatically and this is not needed. Keys derived from labels in this repository are public knowledge — that is why the Nov 2026 Preview deployment is retired.
+
 ## What has actually been run
 
 Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after the indexer reported the transaction in a block with status `SucceedEntirely`.
@@ -127,21 +148,23 @@ Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after t
 | --- | --- | --- | --- |
 | Address check (SDK 2.x vs 1.2.0, preprod) | **MATCH** | n/a | offline |
 | Proof server 9.0.2 healthy | yes | yes | `/health` ok, `/version` 9.0.2 |
-| Wallet sync and balance read | **yes: 0 NIGHT, 0 DUST** | yes | |
-| Faucet funding | **NOT DONE** (captcha) | n/a | needs a person |
+| Wallet sync and balance read | yes | yes | |
+| Faucet funding | **yes** (funded Nov 2026) | n/a | needs a person |
 | DUST registration step | **NOT RUN** | **NOT RUN** (genesis wallet already had DUST) | written from the SDK's types and the official example; untested |
-| Deploy `BanListCheck` first | **NOT DONE** (no funds) | confirmed | |
-| Deploy all 8 contracts | **NOT DONE** | confirmed | |
-| 19 wiring transactions | **NOT DONE** | confirmed | |
-| Resume after a failure | **NOT DONE** | confirmed (the indexer died mid-run; the rerun skipped 9 finished steps) | |
-| "basic" clearance incl. `grant_clearance` (calls 2 contracts) | **NOT DONE** | confirmed | cross-contract |
-| "standard" clearance, `grant_clearance` (calls 5 contracts) | **NOT DONE** | confirmed | six contracts in one transaction |
-| `bind_policy` + `prove_binding` | **NOT DONE** | confirmed | cross-contract |
+| Deploy `BanListCheck` first | confirmed | confirmed | |
+| Deploy all 8 contracts | **confirmed** | confirmed | |
+| 19 wiring transactions | **confirmed** | confirmed | |
+| Resume after a failure | confirmed (the run died at wallet sync during wiring; the rerun carried on) | confirmed (the indexer died mid-run; the rerun skipped 9 finished steps) | |
+| "basic" clearance incl. `grant_clearance` (calls 2 contracts) | **confirmed** | confirmed | cross-contract |
+| "standard" clearance, `grant_clearance` (calls 5 contracts) | **confirmed** | confirmed | six contracts in one transaction |
+| `bind_policy` + `prove_binding` | **confirmed** | confirmed | cross-contract |
 | Preprod (Blockfrost) | **UNTESTED** | | URL shapes are from a brief, WebSocket URLs are a guess |
 | Headless wallet signing + verification | 15 tests pass | | offline |
 | Browser wallet signing adapter | **UNTESTED-IN-BROWSER** | | 5 tests against a fake wallet only |
 
 The local chain was erased afterwards, so its addresses and transaction ids no longer exist anywhere.
+
+**The Preview column describes the Nov 2026 deployment, which is RETIRED:** it ran with the public demo role keys, so anyone can act as admin/operator on those contracts. Its record is kept for history in [deployments/archive/](deployments/archive/README.md). A redeployment with `CRYPTOSURE_ROLE_KEYS_FOLDER` keys is pending and has not been run.
 
 ## Versions
 
@@ -164,7 +187,7 @@ Note the two npm scopes: `@midnight-ntwrk/` (with a hyphen) for Midnight.js and 
 
 ## Things to know before trusting a deployment
 
-- **Demo admin and operator keys.** The contracts' admin and operator keys are derived from fixed labels (`protocol/encoding.mjs`, `deriveDemoSecretKey`), as in the local demo. Anyone who reads this repository can derive them and act as admin of the deployed contracts. Fine for a rehearsal on a test network; not for anything that matters. See the `IDEA` in `src/network-program.mjs`.
+- **Role keys are external files on public networks.** The admin, operator and wallet-hash keys must come from a folder outside this repository (`CRYPTOSURE_ROLE_KEYS_FOLDER`, see [Role keys](#role-keys)); the scripts refuse a public network without it. The demo keys derived from labels (`protocol/encoding.mjs`, `deriveDemoSecretKey`) are allowed only on the local rehearsal chain. The Nov 2026 Preview deployment ran on demo keys and is retired for exactly this reason.
 - **The private-state database** (`.local-state/<network>/`, git-ignored) holds each contract's maintenance key, encrypted with a password derived from the seed. Deleting it does not affect the deployed contracts' normal operation, but the maintenance keys in it cannot be recreated.
 - **Noise.** The wallet SDK prints `RPC-CORE: ... disconnected ... Normal Closure` lines and occasional `level=WARN` lines while it works. They are not failures.
 - **Time.** Contracts check "issued at" against the block's time. The scripts report "now" as the computer's clock minus 30 seconds so a slightly fast clock does not cause a refusal.
@@ -195,6 +218,8 @@ Neither is wired into the clearance flow yet: the mock wallet-control provider s
 | `src/providers.mjs` | The Midnight.js provider set, including what cross-contract calls need |
 | `src/network-chain.mjs` | Network twin of `protocol/local-chain.mjs`: deploy, call, read state |
 | `src/network-program.mjs` | The program as data: role holders, the 19 wiring steps |
+| `src/role-keys.mjs` | Reads the seven role keys from outside the repo; demo keys only on the local chain; the record-vs-keys check |
+| `src/generate-role-keys.mjs` | `npm run generate-role-keys -- --folder <path>`: mints the seven key files |
 | `src/deployment-record.mjs` | Reads and writes `deployments/<network>.json` |
 | `src/session.mjs` | Opens wallet + providers + chain for a script; stops with instructions when a person is needed |
 | `src/check-address.mjs` | Step 1 |

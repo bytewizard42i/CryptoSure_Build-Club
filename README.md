@@ -89,7 +89,7 @@ Needs Node.js 22 or later and the Compact toolchain 0.36.1.
 npm install
 npm run compile   # about a minute: compiles the eight contracts with keys
 npm run demo      # clears a cast of wallets, checks pairs, binds policies
-npm test          # 93 tests
+npm test          # 112 tests
 cd deploy && npm test   # 28 more: network deployment tooling and real wallet signatures
 ```
 
@@ -103,7 +103,7 @@ device that lies to the contracts about its private inputs.
 |---|---|
 | The eight contracts | **Real.** Compiled with full proving keys; the tests and demo run the compiled circuits. |
 | Cross-contract calls | **Real code path, run locally.** The Compact runtime executes them against local contract state. |
-| The chain | **Local stand-in** here; `deploy/` deploys to a real network. The full deployment was rehearsed with real proofs on a local chain. Preview deployment is waiting on faucet funding. |
+| The chain | **Local stand-in** here; `deploy/` deploys to a real network. All eight contracts were deployed and wired on Preview in Nov 2026 and one clearance + policy binding ran end to end with real proofs — but that deployment used the public demo keys and is **retired** ([deploy/deployments/archive/README.md](deploy/deployments/archive/README.md)); a redeployment with role keys kept outside the repo is pending. |
 | Providers | **Mock.** Synthetic answers from `fixtures/mock-subjects.json`. |
 | Wallet signatures | **Real format, new code.** `deploy/src/midnight-wallet-signer.mjs` makes and checks genuine Midnight BIP-340 Schnorr signatures. Untested against a real browser wallet. |
 | The people | **Fictional**, from the public [TestTown](https://github.com/bytewizard42i/TestTownDIDz) test population. Their wallets are unfunded test addresses. |

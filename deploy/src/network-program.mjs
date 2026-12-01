@@ -17,24 +17,26 @@
 //   6. set_clearance_registry on PolicyBinder and PairReceipt;
 //      define_cover_class per cover class
 //
-// !! DEMO KEYS — READ THIS BEFORE USING ON ANY NETWORK THAT MATTERS !!
-//   The admin key and the operator keys are derived from fixed LABELS
-//   (protocol/encoding.mjs deriveDemoSecretKey), exactly as the local demo
-//   does. Anyone who reads this repository can derive the same keys and act
-//   as admin of the deployed contracts. That is acceptable for a rehearsal
-//   on a test network and for nothing else.
-//   IDEA: read the admin and operator secret keys from files outside the
-//         repository (like the deployer seed), one per role.
+// ROLE KEYS — THE RULE
+//   Who controls a deployed program: one admin secret key, one operator
+//   secret key per check, and the wallet-hash key. On a PUBLIC network all
+//   seven come from files OUTSIDE this repository (src/role-keys.mjs,
+//   CRYPTOSURE_ROLE_KEYS_FOLDER); the scripts refuse to run without them.
+//   The demo keys derived from fixed labels (deriveDemoSecretKey) are
+//   allowed only on the local rehearsal chain, where nothing real can be
+//   lost. The Nov 2026 Preview deployment used the demo keys and is
+//   retired for exactly that reason (deployments/archive/README.md).
 //
 // REUSED FROM protocol/ RATHER THAN COPIED
-//   minLevelsVector and CHECK_NAMES (program.mjs); deriveDemoSecretKey and
-//   padTo32Bytes (encoding.mjs).
+//   minLevelsVector and CHECK_NAMES (program.mjs); padTo32Bytes
+//   (encoding.mjs).
 // ============================================================================
 
 import { CHECK_NAMES, minLevelsVector } from '../../protocol/program.mjs';
-import { deriveDemoSecretKey, padTo32Bytes } from '../../protocol/encoding.mjs';
+import { padTo32Bytes } from '../../protocol/encoding.mjs';
 import { NetworkChain } from './network-chain.mjs';
 import { CONTRACT_NAMES_IN_DEPLOY_ORDER } from './compiled-contracts.mjs';
+import { assertRecordMatchesRoleKeys } from './role-keys.mjs';
 
 // Which contract answers for which named check. (The same table as
 // protocol/program.mjs, which does not export it.)
@@ -49,14 +51,6 @@ export const CHECK_CONTRACTS = {
 // Entries of a config section, skipping "_comment" keys.
 function namedEntries(section) {
   return Object.entries(section).filter(([name]) => !name.startsWith('_'));
-}
-
-/** The role holders: one admin, one operator per check. DEMO KEYS (see header). */
-export function createDemoRoleHolders() {
-  return {
-    admin: { secretKey: deriveDemoSecretKey('program-admin') },
-    operators: Object.fromEntries(CHECK_NAMES.map((checkName) => [checkName, { secretKey: deriveDemoSecretKey(`operator:${checkName}`) }]))
-  };
 }
 
 /** The public "role key" a contract stores for a secret key. */
@@ -152,14 +146,24 @@ export function addressesFromRecord(record) {
  * protocol/program.mjs deployProgram() returns), for a program that is
  * ALREADY deployed and wired on a network.
  *
- * @param {{chain: NetworkChain, record: object, programConfig: object}} input
+ * @param {{chain: NetworkChain, record: object, programConfig: object, roleKeys: object}} input
+ *        roleKeys is REQUIRED and must be the keys the deployment was made
+ *        with — from role-keys.mjs readRoleKeysForNetwork(session.network).
  */
-export async function loadDeployedProgram({ chain, record, programConfig }) {
+export async function loadDeployedProgram({ chain, record, programConfig, roleKeys }) {
+  if (roleKeys === undefined) {
+    throw new TypeError(
+      'loadDeployedProgram requires "roleKeys" so it is explicit which keys control the program.\n' +
+      'Next step: pass readRoleKeysForNetwork(session.network) from src/role-keys.mjs.'
+    );
+  }
   validateProgramConfig(programConfig);
-  const missingContracts = CONTRACT_NAMES_IN_DEPLOY_ORDER.filter((contractName) => record.contracts[contractName] === undefined);
-  const roleHolders = createDemoRoleHolders();
   const roleKeyOf = await createRoleKeyFunction();
-  const missingSteps = listWiringSteps(programConfig, { roleKeyOf, operators: roleHolders.operators }).filter((step) => record.wiringSteps[step.id] === undefined);
+  // The record must have been made with THESE keys, checked before anything
+  // is attached or sent.
+  assertRecordMatchesRoleKeys(record, roleKeys, roleKeyOf);
+  const missingContracts = CONTRACT_NAMES_IN_DEPLOY_ORDER.filter((contractName) => record.contracts[contractName] === undefined);
+  const missingSteps = listWiringSteps(programConfig, { roleKeyOf, operators: roleKeys.operators }).filter((step) => record.wiringSteps[step.id] === undefined);
   if (missingContracts.length > 0 || missingSteps.length > 0) {
     throw new Error(
       `The program on "${record.network}" is not completely deployed.\n` +
@@ -176,12 +180,11 @@ export async function loadDeployedProgram({ chain, record, programConfig }) {
     chain,
     addresses,
     checkAddress: (checkName) => addresses[CHECK_CONTRACTS[checkName]],
-    admin: roleHolders.admin,
-    operators: roleHolders.operators,
+    admin: roleKeys.admin,
+    operators: roleKeys.operators,
     slots: Object.fromEntries(namedEntries(programConfig.slots)),
     roleKeyOf,
     config: programConfig,
-    // DEMO ONLY: the secret behind every wallet hash (see protocol/encoding.mjs).
-    walletHashKey: deriveDemoSecretKey('program-wallet-hash-key')
+    walletHashKey: roleKeys.walletHashKey
   };
 }

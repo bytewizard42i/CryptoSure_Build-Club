@@ -29,7 +29,7 @@ export function looksLikeSeedHex(text) {
 
 /**
  * Read the deployer's seed as a lowercase hex string.
- * @param {string} [seedFilePath]  defaults to CRYPTOSURE_DEPLOYER_SEED_FILE or the built-in path
+ * @param {string} [seedFilePath]  defaults to CRYPTOSURE_DEPLOYER_SEED_FILE (required; there is no built-in path)
  */
 export function readDeployerSeedHex(seedFilePath = deployerSeedFilePath()) {
   if (!existsSync(seedFilePath)) {

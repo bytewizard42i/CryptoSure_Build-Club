@@ -18,9 +18,16 @@
 //     "createdAt": "...", "updatedAt": "...",
 //     "deployerAddress": "mn_addr_preview1...",
 //     "versions": { compiler..., sdk packages... },
+//     "roleKeys": { "source", "admin": "<public role key hex>", "operators": { "<check>": "<hex>" } },
 //     "contracts": { "BanListCheck": { "address", "deployTransactionId", "blockHeight", "deployedAt" }, ... },
 //     "wiringSteps": { "<step id>": { "transactionId", "blockHeight", "completedAt" }, ... }
 //   }
+//
+//   "roleKeys" records WHICH keys control the program: their source and
+//   their PUBLIC derived values, so a later run can refuse to resume a
+//   deployment with the wrong keys (assertRecordMatchesRoleKeys in
+//   role-keys.mjs). Public role keys are on-chain values; a SECRET key is
+//   never recorded, and nothing derived from wallet-hash.key is recorded.
 //
 // IDEAS, NOT BUILT
 //   IDEA: record the hash of each contract's verifier keys, so a later run can
@@ -52,10 +59,16 @@ export function readDeploymentRecord(networkName) {
   return record;
 }
 
-/** A new, empty record. */
-export function createDeploymentRecord({ networkName, deployerAddress, versions }) {
+/**
+ * A new, empty record.
+ * @param {{networkName: string, deployerAddress: string, versions: object, roleKeys: object}} input
+ *        roleKeys is the PUBLIC description from role-keys.mjs
+ *        publicRoleKeysForRecord(): who the admin and operators are,
+ *        as the contracts will store them.
+ */
+export function createDeploymentRecord({ networkName, deployerAddress, versions, roleKeys }) {
   const now = new Date().toISOString();
-  return { network: networkName, createdAt: now, updatedAt: now, deployerAddress, versions, contracts: {}, wiringSteps: {} };
+  return { network: networkName, createdAt: now, updatedAt: now, deployerAddress, versions, roleKeys, contracts: {}, wiringSteps: {} };
 }
 
 /**
