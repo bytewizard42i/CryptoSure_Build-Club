@@ -14,8 +14,10 @@
 //
 //   secrets     secretKey, recoverySecret    (created random on first use)
 //   binding     holderPk, recoveryPk, walletHash, bindingSalt, policyRef,
-//               coverClass, bindingCommitment, bindingNullifier
-//               (written once bind_policy has landed on-chain)
+//               coverClass, bindingCommitment, bindingNullifier, binderAddress
+//               (written once bind_policy has landed on-chain; binderAddress
+//               is WHICH binder the binding lives in — after a succession the
+//               active binder moves on and the binding stays behind)
 //
 // THE RULE
 //   On a PUBLIC network run-one-clearance.mjs and rotate-holder-key.mjs
@@ -157,6 +159,12 @@ export function saveBindingToHolderKit(folder, subjectId, binding) {
   }
   if (!COVER_CLASS_PATTERN.test(binding?.coverClass ?? '')) {
     throw new TypeError('saveBindingToHolderKit needs binding.coverClass as a printable name of at most 32 characters.');
+  }
+  // binderAddress is OPTIONAL in the input for backwards compatibility, but
+  // required going forward: a binding lives in exactly one binder, and after
+  // a succession that binder is retired while prove/rotate must still find it.
+  if (binding?.binderAddress !== undefined && !SECRET_HEX_PATTERN.test(binding.binderAddress)) {
+    throw new TypeError('saveBindingToHolderKit needs binding.binderAddress as a 64-hex contract address.');
   }
   kit.binding = { ...binding, savedAt: new Date().toISOString() };
   writeKitAtomically(filePath, kit);

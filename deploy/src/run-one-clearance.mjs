@@ -146,7 +146,11 @@ async function main() {
           policyRef: bytesToHex(record.policyRef),
           coverClass: record.coverClass,
           bindingCommitment: bytesToHex(record.bindingCommitment),
-          bindingNullifier: bytesToHex(record.bindingNullifier)
+          bindingNullifier: bytesToHex(record.bindingNullifier),
+          // WHICH binder the binding landed in. After a succession the active
+          // binder moves on; this is how prove-binding/rotate-holder-key
+          // still find it.
+          binderAddress: program.addresses.PolicyBinder
         });
         console.log('    the binding is saved into the holder kit, for proving and rotating later');
       }

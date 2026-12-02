@@ -21,8 +21,22 @@
 //     "roleKeys": { "source", "admin": "<public role key hex>", "operators": { "<check>": "<hex>" } },
 //     "maintenanceAuthority": { "source": "external-file"|"sdk-sampled", "verifyingKey": "<public verifying key hex>" },
 //     "contracts": { "BanListCheck": { "address", "deployTransactionId", "blockHeight", "deployedAt" }, ... },
-//     "wiringSteps": { "<step id>": { "transactionId", "blockHeight", "completedAt" }, ... }
+//     "wiringSteps": { "<step id>": { "transactionId", "blockHeight", "completedAt" }, ... },
+//     "retiredBinders": [ { "address", "deployTransactionId", "blockHeight", "deployedAt",
+//                           "retiredAt", "retireTransactionId", "retireBlockHeight",
+//                           "successorAddress" } ],          oldest first; absent means none
+//     "pendingSuccession": { "address", "deployTransactionId", "blockHeight", "deployedAt",
+//                            "steps": { "<step id>": {...} } },   present only mid-run
+//     "maintenanceExercises": [ { contract, circuit, remove/insert/call transaction ids
+//                                 and blocks, at } ]              absent means never exercised
 //   }
+//
+//   contracts.PolicyBinder is ALWAYS the ACTIVE binder: when a binder is
+//   retired in favour of a successor (succeed-binder.mjs), the old entry
+//   moves into retiredBinders and the successor takes the PolicyBinder slot,
+//   so every reader that only knows "the program's binder" keeps working.
+//   Records written before succession existed have neither field and are
+//   valid: they simply have no retired binders and nothing pending.
 //
 //   "roleKeys" records WHICH keys control the program: their source and
 //   their PUBLIC derived values, so a later run can refuse to resume a
@@ -80,6 +94,37 @@ export function readDeploymentRecord(networkName) {
 export function createDeploymentRecord({ networkName, deployerAddress, versions, roleKeys, maintenanceAuthority }) {
   const now = new Date().toISOString();
   return { network: networkName, createdAt: now, updatedAt: now, deployerAddress, versions, roleKeys, maintenanceAuthority, contracts: {}, wiringSteps: {} };
+}
+
+/** Every binder address the record knows, oldest first: retired, then active. */
+export function allBinderAddresses(record) {
+  return [...(record.retiredBinders ?? []).map((binder) => binder.address), record.contracts.PolicyBinder?.address].filter((address) => address !== undefined);
+}
+
+/** True when the address is one of the record's binders, active or retired. */
+export function isBinderAddress(record, address) {
+  return allBinderAddresses(record).includes(address);
+}
+
+/**
+ * Finish a succession atomically in the record: the currently ACTIVE binder
+ * becomes the newest retiredBinders entry (with its retire transaction
+ * details and successor), the successor takes contracts.PolicyBinder, and
+ * the pending record is gone. Called only after retire has landed on-chain.
+ */
+export function completeSuccessionInRecord(record, { successorEntry, retireTransactionId, retireBlockHeight }) {
+  const active = record.contracts.PolicyBinder;
+  if (active === undefined) throw new TypeError('completeSuccessionInRecord: the record has no active PolicyBinder.');
+  if (record.pendingSuccession === undefined) throw new TypeError('completeSuccessionInRecord: nothing is pending.');
+  record.retiredBinders = [...(record.retiredBinders ?? []), {
+    ...active,
+    retiredAt: new Date().toISOString(),
+    retireTransactionId,
+    retireBlockHeight,
+    successorAddress: successorEntry.address
+  }];
+  record.contracts.PolicyBinder = successorEntry;
+  delete record.pendingSuccession;
 }
 
 /**

@@ -158,6 +158,19 @@ npm run generate-maintenance-key -- --file /path/outside/the/repo/maintenance.ke
 
 After each successful deploy the scripts remove the SDK's copy from the private-state database, so the file is the only copy. The deployment record stores only the *public verifying key*, and a resume under a different authority is refused before any transaction. On the local chain the SDK-sampled key is kept when the variable is unset.
 
+## Exercising the maintenance key
+
+`npm run exercise-maintenance-key` PROVES the key in `CRYPTOSURE_MAINTENANCE_KEY_FILE` is the authority the chain records, by using it: it removes one circuit's verifier key (default: `PairReceipt.set_receipt_life` — admin-only, so nothing holders use is interrupted), shows the circuit is uncallable, inserts the same key back, and shows the circuit answers again. A negative control first confirms a random key is refused. Between the remove and the insert the circuit is dead for everyone — the script prints the exact block window and appends the run to `maintenanceExercises` in the deployment record. It is resumable: if it dies mid-way, the rerun skips straight to the insert. The stored copy of the key is removed from the private-state database again before exit, whatever happens.
+
+## Retiring a binder and deploying its successor
+
+A PolicyBinder's tree holds 65,536 inserts for its whole life (binds plus rotations; nothing is ever freed). `npm run succeed-binder` runs the enforced handover: deploy the successor, wire it (registry, cover classes, `set_predecessor`), then `retire` the old binder naming it — one-way. Until the retire lands the successor refuses every bind (the not-retired gate in the contract). Afterwards new bindings go to the successor while everything already bound still proves, rotates and releases in the retired binder — nothing is copied. The deployment record keeps every generation: `contracts.PolicyBinder` is always the ACTIVE one, `retiredBinders` the rest, oldest first. The script is resumable like `deploy` and refuses a second pending succession.
+
+Two companion scripts know which binder a binding lives in, because the holder kit records it (`binderAddress`, written at bind time):
+
+- `npm run prove-binding -- --subject <id>` — proves the kit's binding against its own binder (active or retired); for a kit that predates the field, `--binder <address>` repairs it after a successful proof.
+- `npm run rotate-holder-key` — rotates inside the kit's binder, retired or not.
+
 ## Holder kits
 
 Holder and recovery secrets are also never derived from public data on a real network. `npm run clearance` (with `--bind-policy`) and `npm run rotate-holder-key` require a folder outside the repository:
@@ -253,7 +266,11 @@ Neither is wired into the clearance flow yet: the mock wallet-control provider s
 | `src/maintenance-key.mjs` | Reads the contract maintenance authority key from outside the repo; same refusal rules as role keys |
 | `src/generate-maintenance-key.mjs` | `npm run generate-maintenance-key -- --file <path>`: mints the maintenance key file |
 | `src/holder-kit.mjs` | Per-holder `<subjectId>.holder-kit.json`: real holder + recovery secrets and the binding data needed to prove/rotate |
-| `src/rotate-holder-key.mjs` | `npm run rotate-holder-key -- --subject <id>`: on-chain holder key rotation against the deployed binder |
+| `src/rotate-holder-key.mjs` | `npm run rotate-holder-key -- --subject <id>`: on-chain holder key rotation against the kit's binder (active or retired) |
+| `src/prove-binding.mjs` | `npm run prove-binding -- --subject <id>`: proves the kit's binding against the binder it lives in |
+| `src/exercise-maintenance-key.mjs` | `npm run exercise-maintenance-key`: removes and reinserts one verifier key, signed with the external key |
+| `src/maintenance-exercise.mjs` | The pure helpers of the exercise (key loading, chain authority decoding), unit-tested |
+| `src/succeed-binder.mjs` | `npm run succeed-binder`: retires the active binder and seats its successor, resumably |
 | `src/deployment-record.mjs` | Reads and writes `deployments/<network>.json` |
 | `src/session.mjs` | Opens wallet + providers + chain for a script; stops with instructions when a person is needed |
 | `src/check-address.mjs` | Step 1 |

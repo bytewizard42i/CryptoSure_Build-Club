@@ -38,7 +38,7 @@ import { bytesToHex, derivePolicyRef, padTo32Bytes, random32Bytes } from './enco
  * @returns {Promise<{bound: boolean, stoppedAt: string|null, steps: object[], receipt?: object,
  *                    holderRecord?: object}>}
  */
-export async function bindPolicy(program, providers, holder, { coverClass, policyTerms, walletSigner }) {
+export async function bindPolicy(program, providers, holder, { coverClass, policyTerms, walletSigner, binderAddress }) {
   if (!(coverClass in program.config.coverClasses) || coverClass.startsWith('_')) throw new TypeError(`There is no cover class "${coverClass}".`);
   const steps = [];
   const stop = (step, detail) => {
@@ -60,7 +60,9 @@ export async function bindPolicy(program, providers, holder, { coverClass, polic
   const policyDocument = { coverClass, terms: policyTerms, acknowledgment: { statement, walletSignature } };
   const policyRef = derivePolicyRef(policyDocument);
   const bindingState = { ...holder.privateState, bindingSalt: random32Bytes() };
-  const binder = program.addresses.PolicyBinder;
+  // Default: the program's ACTIVE binder. A binder address can be given
+  // explicitly for unusual flows (never needed in the ordinary path).
+  const binder = binderAddress ?? program.addresses.PolicyBinder;
 
   // The holder's device works out its own binding commitment. The contract
   // computes the same value and stores it, but does not hand it back.

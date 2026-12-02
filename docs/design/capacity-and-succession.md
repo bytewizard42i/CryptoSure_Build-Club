@@ -33,9 +33,8 @@ When a binder approaches its limit — or must be replaced for any other
 reason — the succession path is:
 
 1. Deploy the **successor** binder (`deployAdditionalBinder` in the
-   stand-in; on a real network this is a second deploy of the same
-   contract — the deploy script does not yet have a successor mode, so
-   that step is designed, not scripted).
+   stand-in; on a real network `npm run succeed-binder` in deploy/ runs the
+   whole handover — deploy, wire, retire, re-seat the record — resumably).
 2. `set_predecessor` on the successor, pointing back at this binder —
    once only, and only while the successor is still empty.
 3. `retire(successor)` here — one-way, records the public successor
