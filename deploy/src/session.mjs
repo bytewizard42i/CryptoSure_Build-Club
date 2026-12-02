@@ -70,7 +70,7 @@ export async function openNetworkSession({ log = console.log, onTransaction } = 
 
     const providerFactory = await createProviderFactory({ wallet, network, proofServerUrl: proofServerUrl(), seedHex });
     const chain = new NetworkChain({ providerFactory, onTransaction });
-    return { network, wallet, chain, close: () => wallet.close() };
+    return { network, wallet, chain, providerFactory, close: () => wallet.close() };
   } catch (error) {
     await wallet.close();
     throw error;

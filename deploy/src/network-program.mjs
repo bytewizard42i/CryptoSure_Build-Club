@@ -176,9 +176,18 @@ export async function loadDeployedProgram({ chain, record, programConfig, roleKe
   const addresses = addressesFromRecord(record);
   for (const contractName of CONTRACT_NAMES_IN_DEPLOY_ORDER) await chain.attach(contractName, addresses[contractName]);
 
+  // Every RETIRED binder is attached too, under the active one's name: a
+  // rotation (or a release) in a retired binder is still a live flow, and a
+  // call into the successor's predecessor chain must find the code of every
+  // contract it can reach. Records written before succession have no
+  // retiredBinders and nothing changes for them.
+  const retiredBinderAddresses = (record.retiredBinders ?? []).map((binder) => binder.address);
+  for (const retiredAddress of retiredBinderAddresses) await chain.attach('PolicyBinder', retiredAddress);
+
   return {
     chain,
     addresses,
+    retiredBinderAddresses,
     checkAddress: (checkName) => addresses[CHECK_CONTRACTS[checkName]],
     admin: roleKeys.admin,
     operators: roleKeys.operators,

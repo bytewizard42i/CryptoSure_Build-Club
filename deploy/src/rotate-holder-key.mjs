@@ -68,11 +68,23 @@ async function main() {
     if (kit.binding === null) {
       throw new Error(`The holder kit for "${subjectId}" records no binding yet.\nNext step: run "npm run clearance -- --bind-policy --subject ${subjectId}" first.`);
     }
+    // A binding lives in exactly ONE binder, and after a succession that is
+    // a RETIRED binder — not the active one. The kit says which; kits from
+    // before this field existed are refused rather than guessed, because
+    // rotating against the wrong binder proves nothing.
+    const binderAddress = kit.binding.binderAddress;
+    if (binderAddress === undefined) {
+      throw new Error(
+        `The holder kit for "${subjectId}" does not say which binder its binding lives in (it predates binderAddress).\n` +
+        'Next step: run "npm run prove-binding -- --subject ' + subjectId + ' --binder <address>" once, naming the binder; the proof writes it into the kit.'
+      );
+    }
 
     console.log(`\nRotating ${subjectId}'s binding to a fresh holder key on ${session.network.name}:`);
     const newSecretKey = randomBytes(32);
     const nextRecoverySecret = randomBytes(32);
     const rotated = await rotateHolderKey(program, undefined, {
+      binderAddress,
       priorHolderPk: hexToBytes(kit.binding.holderPk),
       walletHash: hexToBytes(kit.binding.walletHash),
       policyRef: hexToBytes(kit.binding.policyRef),
@@ -85,7 +97,7 @@ async function main() {
     console.log('    ok  rotate_binding accepted by PolicyBinder');
 
     // Prove with the NEW key before trusting the rotation (and to show it).
-    const proven = await program.chain.call(program.addresses.PolicyBinder, rotated.privateState, 'prove_binding', padTo32Bytes(kit.binding.coverClass), hexToBytes(kit.binding.policyRef));
+    const proven = await program.chain.call(binderAddress, rotated.privateState, 'prove_binding', padTo32Bytes(kit.binding.coverClass), hexToBytes(kit.binding.policyRef));
     if (proven.result !== true) throw new Error('prove_binding did not confirm the rotated binding.');
     console.log('    ok  prove_binding confirmed under the new key');
 
@@ -106,6 +118,7 @@ async function main() {
         coverClass: kit.binding.coverClass,
         bindingCommitment: bytesToHex(rotated.holderRecord.bindingCommitment),
         bindingNullifier: bytesToHex(rotated.holderRecord.bindingNullifier),
+        binderAddress,
         savedAt: new Date().toISOString()
       }
     };

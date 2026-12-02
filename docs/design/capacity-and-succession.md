@@ -33,9 +33,8 @@ When a binder approaches its limit — or must be replaced for any other
 reason — the succession path is:
 
 1. Deploy the **successor** binder (`deployAdditionalBinder` in the
-   stand-in; on a real network this is a second deploy of the same
-   contract — the deploy script does not yet have a successor mode, so
-   that step is designed, not scripted).
+   stand-in; on a real network `npm run succeed-binder` in deploy/ runs the
+   whole handover — deploy, wire, retire, re-seat the record — resumably).
 2. `set_predecessor` on the successor, pointing back at this binder —
    once only, and only while the successor is still empty.
 3. `retire(successor)` here — one-way, records the public successor
@@ -109,5 +108,14 @@ verifying key is recorded in the deployment record so a resume under a
 different authority is refused before any transaction.
 
 *Tested:* the reader/generator refusals and the record check
-(deploy/tests/maintenance-key.test.mjs). *Not yet exercised:* a live
-public-network deploy with the external key (no network calls in tests).
+(deploy/tests/maintenance-key.test.mjs). *Exercised on the local rehearsal
+chain (1 Dec 2026):* `npm run exercise-maintenance-key` removed one
+verifier key and inserted it back, signed with the external file key — a
+random wrong key was refused by the node, the circuit was uncallable in
+between, byte-equal afterwards, and a kill right after the remove was
+resumed straight into the insert. `npm run succeed-binder` ran the whole
+handover live: the second PolicyBinder deploy fit the block limit, proofs
+against the retired binder kept working, a re-bind of an already-bound
+wallet was refused through the cross-contract check, and rotations on the
+retired binder still work. *Not yet exercised:* any of this on a public
+network.

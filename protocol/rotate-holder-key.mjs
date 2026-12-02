@@ -69,7 +69,10 @@ export async function rotateHolderKey(program, providers, input) {
   const boundWalletHash = walletHash ?? (wallet !== undefined ? deriveWalletHash(program.walletHashKey, wallet) : undefined);
   if (!(boundWalletHash instanceof Uint8Array)) throw new TypeError('rotateHolderKey needs walletHash, or wallet to derive it from.');
 
-  const binder = program.addresses.PolicyBinder;
+  // Default: the program's ACTIVE binder. A binding that lives in a
+  // RETIRED binder is rotated by passing that binder's address explicitly —
+  // the deploy scripts do exactly that from the holder kit's binderAddress.
+  const binder = input.binderAddress ?? program.addresses.PolicyBinder;
   const pure = program.chain.pureCircuits(binder);
   const coverClassBytes = padTo32Bytes(coverClass);
   const nextRecoveryPk = pure.derive_recovery_key(nextRecoverySecret);
