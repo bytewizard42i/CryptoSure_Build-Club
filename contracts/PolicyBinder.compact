@@ -30,10 +30,52 @@
 //
 // WHAT THE CHAIN SEES
 //   - the ticket and the cover class
-//   - a binding nullifier (stops the same wallet being bound twice)
+//   - a binding nullifier (stops the same wallet being bound twice per
+//     holder key)
 //   - a binding commitment. It hides its contents, but it appears in the
 //     same transaction as the ticket, so the two are linked.
+//   - at a ROTATION: the old commitment, the new commitment, the new
+//     nullifier and the cover class — so a rotation is publicly linkable
+//     to the bind it follows, and a careful observer can follow a chain
+//     of rotations from one binding to the next.
 //   Not the person, the address, or the policy.
+//
+// HOLDER-KEY ROTATION
+//   The holder secret lives on one device and can be lost with it. Every
+//   binding also seals `recoveryPk`, the public half of a RECOVERY SECRET
+//   the holder is meant to keep apart from the device. rotate_binding
+//   rebuilds the old commitment from the kit's copy of the device data
+//   plus the recovery secret — the OLD holder secret is never needed —
+//   releases the old binding (so the old key stops proving at once), and
+//   seals a new one under a fresh holder key and a NEXT recovery key.
+//
+//   THE RECOVERY SECRET IS AS POWERFUL AS THE HOLDER KEY. Whoever holds
+//   the recovery secret plus the kit's device data (prior holder key,
+//   prior binding salt, wallet hash, policy reference, cover class) can
+//   move the binding to a key they control. It must be kept apart from
+//   the device, or it protects nothing. A kit is single-use: rotating
+//   commits the NEXT recovery key, so the previous secret opens nothing
+//   afterwards.
+//
+//   Releasing a rotated binding: the admin names the NEW binding
+//   commitment and should release BOTH nullifiers — release_binding once
+//   per nullifier (the old key's stays in the set after a rotation, and
+//   removing it stops the old key ever re-binding the wallet).
+//
+// SUCCESSION
+//   A binder's tree is finite (65,536 leaves, binds plus rotations). When
+//   it fills or must be replaced the admin deploys a successor, points it
+//   back with set_predecessor, and calls retire here — IN THAT ORDER, and
+//   the order is enforced: the exported require_unbound a successor calls
+//   refuses while this binder is not retired, so the successor accepts no
+//   bindings until the handover is complete. Without the gate a holder
+//   could bind one wallet in both generations while both are live: a
+//   successor checks its predecessors, but a predecessor never checks its
+//   successors. The rule applies down the chain — the newest binder opens
+//   only once every predecessor is retired. Old bindings stay provable
+//   here forever — nothing is copied — and "one wallet, one binding"
+//   keeps holding because every uniqueness check walks the predecessor
+//   chain to the bottom.
 //
 // WHO CAN TELL A WALLET IS BOUND
 //   Until the Nov 25 2026 review the nullifier was a hash of walletHash
@@ -73,6 +115,14 @@
 //   docs/design/protocol.md.
 //
 // IDEAS, NOT BUILT
+//   - requiring a FRESH clearance for the new holder key before a rotation
+//     completes (today rotation needs no ticket: the binding is moved, not
+//     re-earned; evidence credentials are still issued to the OLD holder
+//     key, so a rotated holder must be re-issued them before a fresh
+//     clearance anyway — see docs/design/holder-key-recovery.md)
+//   - a guardian co-signing every rotation
+//   - a delay-and-cancel window on rotation, so a theft in progress can be
+//     stopped from the still-held device
 //   - hiding the cover class, so an observer cannot tell a small policy from
 //     a large one
 //   - a policy that covers one transfer, bound to a PairReceipt
@@ -96,12 +146,22 @@ contract Clearance {
   circuit require_clearance(ticket: Bytes<32>, profile_id: Bytes<32>): Uint<64>;
 }
 
+// The predecessor interface: any earlier PolicyBinder this one was told to
+// follow. A PolicyBinder satisfies it, because `require_unbound` below is
+// exported. Used so "one wallet, one binding" holds ACROSS generations:
+// when this binder is retired in favour of a successor, the successor is
+// pointed at this one and every uniqueness check walks the whole chain.
+contract PriorBinder {
+  circuit require_unbound(binding_nullifier: Bytes<32>): [];
+}
+
 // What a binding commitment seals.
 struct BindingBody {
   holderPk: Bytes<32>;
   walletHash: Bytes<32>;
   policyRef: Bytes<32>;    // fingerprint of the completed private agreement
   coverClass: Bytes<32>;
+  recoveryPk: Bytes<32>;   // public half of the recovery secret, committed at bind time
 }
 
 // One-entry table: the ClearanceRegistry this binder trusts (admin-settable).
@@ -120,10 +180,49 @@ export ledger releasedBindings: Set<Bytes<32>>;
 
 export ledger bindingCount: Counter;
 
+// How many rotated bindings this binder has taken (each spends a tree leaf).
+export ledger rotationCount: Counter;
+
+// SUCCESSION: the earlier binder this one was appointed to follow, and the
+// state of this binder itself. `predecessor` is a one-entry table, the same
+// idiom as clearanceRegistry; it may only ever be written once, before the
+// first binding (set_predecessor). `retired` is one-way: once set, no new
+// binding is accepted here, while proving and rotating old ones still work.
+// `successor` records where new binders should go.
+export ledger predecessor: Map<Uint<8>, PriorBinder>;
+
+export ledger retired: Boolean;
+
+export ledger successor: Maybe<ContractAddress>;
+
 // Private inputs from the holder's device.
 witness get_binding_salt(): Bytes<32>;
 
 witness get_binding_path(leaf: Bytes<32>): MerkleTreePath<16, Bytes<32>>;
+
+// The PUBLIC half of the holder's recovery secret, kept on the device and
+// sealed into every binding this holder makes. It is what a later
+// rotate_binding re-derives from the recovery secret to identify which
+// binding is being rotated, so the device must store it next to the salt.
+witness get_recovery_key(): Bytes<32>;
+
+// The recovery secret itself: asked for ONLY by rotate_binding. It is meant
+// to live apart from the device (a written-down backup, a recovery kit), so
+// that a lost or stolen device cannot produce it.
+witness get_recovery_secret(): Bytes<32>;
+
+// The holder public key of the binding being rotated: the OLD device data,
+// which the recovery kit has to carry so the new device need not know the
+// old secret key (it may be gone).
+witness get_prior_holder_key(): Bytes<32>;
+
+// The salt of the binding being rotated, likewise from the recovery kit.
+witness get_prior_binding_salt(): Bytes<32>;
+
+// The recovery PUBLIC key to seal into the NEW binding made by a rotation.
+// Rotating again then needs a different recovery secret each time, so a
+// recovery kit is one-use and must be regenerated by the new device.
+witness get_next_recovery_key(): Bytes<32>;
 
 // `first_admin` is derive_role_key(the deployer's secret), computed off-chain.
 constructor(first_admin: Bytes<32>) {
@@ -150,6 +249,31 @@ export circuit derive_binding_nullifier(wallet_hash: Bytes<32>, binding_key: Byt
     wallet_hash,
     binding_key
   ]);
+}
+
+// The recovery key: the public half of the holder's recovery secret, under a
+// prefix of its own so it collides with nothing else derived from it.
+// Sealed inside every binding commitment. rotate_binding re-derives it from
+// the recovery secret to show which binding the caller is entitled to move:
+// knowing the secret opens exactly one binding.
+export circuit derive_recovery_key(recovery_secret: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([
+    pad(32, "cryptosure:binder:recovery:"),
+    recovery_secret
+  ]);
+}
+
+// "This nullifier is free" here AND on every binder this one follows.
+// bind_policy, rotate_binding and the exported require_unbound all run this
+// one check, so the rule cannot drift between them: the wallet must be
+// unbound on this contract, and if a predecessor was appointed it is asked
+// the same question, and it asks its own, to the bottom of the chain.
+circuit require_unbound_here_and_below(binding_nullifier: Bytes<32>): [] {
+  const nullifier = disclose(binding_nullifier);
+  assert(!bindingNullifiers.member(nullifier), "This wallet is already bound to a policy");
+  if (predecessor.member(0)) {
+    predecessor.lookup(0).require_unbound(nullifier);
+  }
 }
 
 // ADMIN: say which ClearanceRegistry to ask.
@@ -188,6 +312,14 @@ export circuit bind_policy(ticket: Bytes<32>, cover_class: Bytes<32>, policy_ref
   const c = disclose(cover_class);
   const sealed_in_ticket = open_own_ticket(t);
 
+  // A retired binder takes no new bindings; its old ones still prove, can
+  // still be rotated, and can still be released.
+  assert(!retired, "This binder is retired; bind with its successor");
+  // Room to grow: the depth-16 tree holds 65,536 leaves and rotations spend
+  // leaves too, so ordinary binds stop early and leave the remainder as
+  // headroom for rotating what is already bound.
+  assert(bindingCount.read() < 60000, "This binder is full; bind with its successor");
+
   assert(coverClasses.member(c), "There is no such cover class");
   assert(clearanceRegistry.member(0), "No clearance registry has been set");
   clearanceRegistry.lookup(0).require_clearance(t, coverClasses.lookup(c));
@@ -196,7 +328,7 @@ export circuit bind_policy(ticket: Bytes<32>, cover_class: Bytes<32>, policy_ref
     sealed_in_ticket.walletHash,
     derive_binding_key(local_secret_key())
   ));
-  assert(!bindingNullifiers.member(nullifier), "This wallet is already bound to a policy");
+  require_unbound_here_and_below(nullifier);
   bindingNullifiers.insert(nullifier);
 
   const binding = commit_binding(
@@ -204,7 +336,8 @@ export circuit bind_policy(ticket: Bytes<32>, cover_class: Bytes<32>, policy_ref
       holderPk: sealed_in_ticket.holderPk,
       walletHash: sealed_in_ticket.walletHash,
       policyRef: policy_ref,
-      coverClass: c
+      coverClass: c,
+      recoveryPk: get_recovery_key()
     },
     get_binding_salt()
   );
@@ -220,7 +353,8 @@ export circuit prove_binding(cover_class: Bytes<32>, policy_ref: Bytes<32>): Boo
       holderPk: derive_holder_key(local_secret_key()),
       walletHash: get_wallet_hash(),
       policyRef: policy_ref,
-      coverClass: disclose(cover_class)
+      coverClass: disclose(cover_class),
+      recoveryPk: get_recovery_key()
     },
     get_binding_salt()
   );
@@ -254,4 +388,119 @@ export circuit release_binding(binding_nullifier: Bytes<32>, binding: Bytes<32>)
   assert(bindingNullifiers.member(nullifier), "No binding is recorded under that nullifier");
   bindingNullifiers.remove(nullifier);
   releasedBindings.insert(disclose(binding));
+}
+
+// THE INTERFACE SUCCESSORS CALL. Witness-free, exactly as require_clearance
+// is on the registry: a successor asks "is this nullifier free?" and this
+// contract answers for itself and for everything before it.
+//
+// WHY IT INSISTS ON RETIRED. A successor checks its predecessors, but a
+// predecessor never checks its successors. Without this gate a holder
+// could bind one wallet in the successor first and then bind the same
+// wallet HERE, with the same key, while both contracts are live — two
+// bindings, one wallet, one holder key. The required order of succession
+// is therefore: deploy the successor, set_predecessor on it, retire this
+// one — and only then does the successor accept bindings. Because the
+// chain-walking call below hits this same exported circuit, the rule
+// applies transitively: the whole chain must be retired in order before
+// the newest binder opens.
+export circuit require_unbound(binding_nullifier: Bytes<32>): [] {
+  assert(retired, "This binder has not been retired; its successor cannot accept bindings yet");
+  require_unbound_here_and_below(binding_nullifier);
+}
+
+// HOLDER, on a NEW device: move my binding to a new holder key.
+//
+// WHY THIS EXISTS. The holder secret lives on one device. Lose the device
+// and the binding is stuck under a key nobody has; have the device stolen
+// and a thief can prove the binding (though not move it). The answer is a
+// second secret, the RECOVERY secret, kept apart from the device. Its public
+// half is sealed into every binding, so the recovery secret alone picks out
+// the one binding it can move — no old holder secret is needed.
+//
+// WHAT THE CALLER MUST HAVE (all of it in the recovery kit, apart from the
+// recovery secret itself):
+//   - the binding's public details: cover class and policy reference
+//   - the prior holder public key and binding salt (the device's data)
+//   - the recovery secret that matches the sealed recoveryPk
+//   - a NEW holder secret key (local_secret_key), freshly generated
+//   - the NEXT recovery public key, for the binding that replaces this one
+//
+// WHAT THE CHAIN SEES. The old commitment, the new commitment, the cover
+// class and the new nullifier — so a rotation is publicly linkable to the
+// bind it follows. That is the price of doing it without the old key.
+export circuit rotate_binding(cover_class: Bytes<32>, policy_ref: Bytes<32>): [] {
+  const c = disclose(cover_class);
+  const wallet_hash = get_wallet_hash();
+  const prior_holder_key = get_prior_holder_key();
+
+  // Rebuild the OLD commitment exactly as bind_policy sealed it — except the
+  // recovery public key comes from the recovery SECRET, which is the whole
+  // point: producing it is what proves the caller may move this binding.
+  const old = commit_binding(
+    BindingBody {
+      holderPk: prior_holder_key,
+      walletHash: wallet_hash,
+      policyRef: policy_ref,
+      coverClass: c,
+      recoveryPk: derive_recovery_key(get_recovery_secret())
+    },
+    get_prior_binding_salt()
+  );
+  const old_root = root_for_leaf_16(old, get_binding_path(old));
+  assert(bindings.checkRoot(disclose(old_root)), "There is no such binding");
+  // Then retire the OLD binding: it must never prove again, because whoever
+  // still holds the old key must not be able to. Note this leaves the old
+  // NULLIFIER in the set: it cannot be removed because it cannot be computed
+  // without the old secret, and leaving it does no harm — it only ever stops
+  // the old key binding the same wallet again.
+  assert(!releasedBindings.member(disclose(old)), "This binding has been released");
+  releasedBindings.insert(disclose(old));
+
+  const new_secret = local_secret_key();
+  const new_holder_key = derive_holder_key(new_secret);
+  assert(new_holder_key != prior_holder_key, "The new holder key is the same as the old one");
+
+  // The new key's nullifier must be free here and down the whole chain,
+  // exactly as for a fresh bind.
+  const nullifier = disclose(derive_binding_nullifier(wallet_hash, derive_binding_key(new_secret)));
+  require_unbound_here_and_below(nullifier);
+  bindingNullifiers.insert(nullifier);
+
+  // Binds stop at 60,000 (see bind_policy); the rest of the tree is kept for
+  // exactly this, so the tree limit counts binds and rotations together.
+  assert(bindingCount.read() + rotationCount.read() < 65536, "This binder's tree is full");
+  const fresh = commit_binding(
+    BindingBody {
+      holderPk: new_holder_key,
+      walletHash: wallet_hash,
+      policyRef: policy_ref,
+      coverClass: c,
+      recoveryPk: get_next_recovery_key()
+    },
+    get_binding_salt()
+  );
+  bindings.insert(disclose(fresh));
+  rotationCount.increment(1);
+}
+
+// ADMIN: point this binder at the one it succeeds. One-way, and only while
+// it is still empty — appointing a predecessor later would change the
+// meaning of bindings already recorded.
+export circuit set_predecessor(prior: PriorBinder): [] {
+  assert_is_admin();
+  assert(!predecessor.member(0), "A predecessor is already set");
+  assert(bindingCount.read() == 0, "The predecessor must be set before the first binding");
+  predecessor.insert(0, disclose(prior));
+}
+
+// ADMIN: stop this binder taking new bindings and say where they go instead.
+// One-way. Nothing is copied: every binding already here stays provable
+// here (and rotatable and releasable); the successor's predecessor pointer
+// is what keeps "one wallet, one binding" honest across the move.
+export circuit retire(next_binder: ContractAddress): [] {
+  assert_is_admin();
+  assert(!retired, "This binder is already retired");
+  retired = disclose(true);
+  successor = Maybe<ContractAddress> { is_some: true, value: disclose(next_binder) };
 }

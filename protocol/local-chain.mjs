@@ -109,7 +109,17 @@ export const WITNESSES = {
   get_control_attestation_path: ({ privateState, ledger }, leaf) => [privateState, findPathOrDecoy(ledger.attestations, leaf, 16)],
   // PolicyBinder
   get_binding_salt: ({ privateState }) => [privateState, privateState.bindingSalt],
-  get_binding_path: ({ privateState, ledger }, leaf) => [privateState, findPathOrDecoy(ledger.bindings, leaf, 16)]
+  get_binding_path: ({ privateState, ledger }, leaf) => [privateState, findPathOrDecoy(ledger.bindings, leaf, 16)],
+  // PolicyBinder, holder-key rotation. The recovery public key rides along
+  // in the routine private state (it is committed inside every binding this
+  // holder makes); the recovery SECRET and the prior binding's data are
+  // meant to live in a separate recovery kit and are supplied only for a
+  // rotate_binding call.
+  get_recovery_key: ({ privateState }) => [privateState, privateState.recoveryPk],
+  get_recovery_secret: ({ privateState }) => [privateState, privateState.recoverySecret],
+  get_prior_holder_key: ({ privateState }) => [privateState, privateState.priorHolderPk],
+  get_prior_binding_salt: ({ privateState }) => [privateState, privateState.priorBindingSalt],
+  get_next_recovery_key: ({ privateState }) => [privateState, privateState.nextRecoveryPk]
 };
 
 // The compiled module for a contract, loaded once and reused.

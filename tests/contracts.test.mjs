@@ -616,7 +616,7 @@ describe('PolicyBinder: a policy binds only to a wallet cleared for what that po
     const oldRef = random32Bytes();
     const oldSalt = random32Bytes();
     await bind(program, holder, 'cover-standard', oldRef, oldSalt);
-    const oldBinding = program.chain.pureCircuits(binder).commit_binding({ holderPk: holder.holderPublicKey, walletHash: holder.privateState.walletHash, policyRef: oldRef, coverClass }, oldSalt);
+    const oldBinding = program.chain.pureCircuits(binder).commit_binding({ holderPk: holder.holderPublicKey, walletHash: holder.privateState.walletHash, policyRef: oldRef, coverClass, recoveryPk: holder.recoveryPk }, oldSalt);
     const oldState = { ...holder.privateState, bindingSalt: oldSalt };
     assert.equal((await program.chain.call(binder, oldState, 'prove_binding', coverClass, oldRef)).result, true);
 

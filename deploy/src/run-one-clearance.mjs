@@ -45,10 +45,12 @@ import { readDeploymentRecord } from './deployment-record.mjs';
 import { loadDeployedProgram } from './network-program.mjs';
 import { readRoleKeysForNetwork } from './role-keys.mjs';
 import { openNetworkSession, runAsScript } from './session.mjs';
+import { holderKitsFolderForNetwork, kitSecrets, loadOrCreateHolderKit, saveBindingToHolderKit } from './holder-kit.mjs';
 import { clearWallet, createHolder } from '../../protocol/clearance.mjs';
 import { bindPolicy } from '../../protocol/bind-policy.mjs';
 import { createMockProviders } from '../../protocol/providers/mock-providers.mjs';
 import { createDemoWalletSigner } from '../../protocol/wallet-signatures.mjs';
+import { bytesToHex } from '../../protocol/encoding.mjs';
 
 const DEMO_POLICY_TERMS = { note: 'Placeholder terms for the demo. Not an offer of insurance.' };
 const COVER_CLASS_TO_BIND = 'cover-standard';
@@ -102,7 +104,17 @@ async function main() {
     const program = await loadDeployedProgram({ chain: session.chain, record, programConfig: readJson('config/program.json'), roleKeys: readRoleKeysForNetwork(session.network) });
     console.log(`Program found on ${session.network.name}: ClearanceRegistry at ${program.addresses.ClearanceRegistry}`);
 
-    const holder = createHolder(program, { subjectId: subject.id, wallet: subject.wallet });
+    // On a public network the holder's secrets come from a kit file outside
+    // the repository (created on first use); on the local chain the demo
+    // label-derived secrets stay legal.
+    const holderKitsFolder = holderKitsFolderForNetwork(session.network);
+    const holderKit = holderKitsFolder === null ? null : loadOrCreateHolderKit(holderKitsFolder, subject.id);
+    const holder = createHolder(program, {
+      subjectId: subject.id,
+      wallet: subject.wallet,
+      ...(holderKit === null ? {} : kitSecrets(holderKit.kit))
+    });
+    if (holderKit?.created) console.log(`  Holder kit minted for ${subject.id} at ${holderKit.filePath}`);
     const walletSigner = createDemoWalletSigner(subject.wallet, { signWithSomeoneElsesKey: Boolean(subject.signWithSomeoneElsesKey) });
 
     const basic = await clearForProfile({ program, providers, holder, walletSigner, profileName: 'basic' });
@@ -124,6 +136,20 @@ async function main() {
       const binding = await bindPolicy(program, providers, holder, { coverClass: COVER_CLASS_TO_BIND, policyTerms: DEMO_POLICY_TERMS, walletSigner });
       for (const step of binding.steps) console.log(`    ${step.passed ? 'ok ' : 'NO '} ${step.step}: ${step.detail}`);
       console.log(`  RESULT: ${binding.bound ? `BOUND (policy reference ${binding.receipt.policyRef}, bindings on ledger: ${binding.receipt.totalBindingsOnLedger})` : `NOT BOUND, stopped at ${binding.stoppedAt}`}`);
+      if (binding.bound && holderKit !== null) {
+        const record = binding.holderRecord;
+        saveBindingToHolderKit(holderKitsFolder, subject.id, {
+          holderPk: bytesToHex(record.holderPk),
+          recoveryPk: bytesToHex(record.recoveryPk),
+          walletHash: bytesToHex(record.walletHash),
+          bindingSalt: bytesToHex(record.bindingState.bindingSalt),
+          policyRef: bytesToHex(record.policyRef),
+          coverClass: record.coverClass,
+          bindingCommitment: bytesToHex(record.bindingCommitment),
+          bindingNullifier: bytesToHex(record.bindingNullifier)
+        });
+        console.log('    the binding is saved into the holder kit, for proving and rotating later');
+      }
       if (!binding.bound) process.exitCode = 1;
     }
 

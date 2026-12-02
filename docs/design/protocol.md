@@ -289,7 +289,20 @@ halves of this behaviour.
 `release_binding` now takes the nullifier rather than the wallet hash,
 because the admin can no longer derive it. The insurer records it from the
 `bind_policy` transaction it took part in. An insurer that loses that record
-cannot release the wallet.
+cannot release the wallet. (After a rotation the insurer must name the NEW
+binding commitment and should release both nullifiers — see the contract
+header.)
+
+Since then `PolicyBinder` has grown two more pieces. Every binding now
+carries a committed **recovery key**, and `rotate_binding` lets the holder
+move the binding to a new holder key — a lost-device story — without the
+old key, at the price that a rotation is linkable to the original bind.
+And a binder is no longer permanent: `retire` + `set_predecessor` let a
+successor take over while the old tree keeps proving what it holds
+(`require_unbound` walks the chain so a wallet bound in an earlier
+generation cannot re-bind). Both are detailed in
+[holder-key-recovery.md](holder-key-recovery.md) and
+[capacity-and-succession.md](capacity-and-succession.md).
 
 **Still true:** `walletHash` must remain a keyed HMAC, not a plain hash. The
 nullifier no longer depends on that, but the ban-list check's leaves do.
@@ -355,7 +368,9 @@ admin-callable circuits that nothing could use: state an auditor has to
 reason about, circuits a confused admin could call, and proving keys paid for
 at compile time. The role moved to `lib/Operator.compact`, which only the
 five checks include, so a contract that does not include it provably has no
-operator. `PolicyBinder` went from nine provable circuits to seven.
+operator. `PolicyBinder` went from nine provable circuits to seven (it is
+ten now — `rotate_binding`, `require_unbound`, `set_predecessor` and
+`retire` were added later for key recovery and succession).
 
 ### A holder can no longer weaken their own pass
 

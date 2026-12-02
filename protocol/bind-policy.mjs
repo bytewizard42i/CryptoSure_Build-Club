@@ -64,9 +64,16 @@ export async function bindPolicy(program, providers, holder, { coverClass, polic
 
   // The holder's device works out its own binding commitment. The contract
   // computes the same value and stores it, but does not hand it back.
-  const bindingCommitment = program.chain.pureCircuits(binder).commit_binding(
-    { holderPk: holder.holderPublicKey, walletHash: holder.privateState.walletHash, policyRef, coverClass: padTo32Bytes(coverClass) },
+  const pure = program.chain.pureCircuits(binder);
+  const bindingCommitment = pure.commit_binding(
+    { holderPk: holder.holderPublicKey, walletHash: holder.privateState.walletHash, policyRef, coverClass: padTo32Bytes(coverClass), recoveryPk: holder.recoveryPk },
     bindingState.bindingSalt
+  );
+  // The wallet's binding nullifier for this holder key: the value the admin
+  // must be told to release the binding, and the value successors refuse.
+  const bindingNullifier = pure.derive_binding_nullifier(
+    holder.privateState.walletHash,
+    pure.derive_binding_key(holder.privateState.secretKey)
   );
   try {
     await program.chain.call(binder, bindingState, 'bind_policy', holder.ticket, padTo32Bytes(coverClass), policyRef);
@@ -91,7 +98,19 @@ export async function bindPolicy(program, providers, holder, { coverClass, polic
       bindingProven: proven.result,
       totalBindingsOnLedger: Number(program.chain.publicLedger(binder).bindingCount)
     },
-    // Kept by the HOLDER (and the insurer). Never on-chain.
-    holderRecord: { policyDocument, policyRef, bindingState, bindingCommitment }
+    // Kept by the HOLDER (and the insurer). Never on-chain. Everything a
+    // later prove_binding or rotate_binding needs is here: the commitment,
+    // the nullifier, the salt, the two public keys and the wallet hash.
+    holderRecord: {
+      policyDocument,
+      policyRef,
+      bindingState,
+      bindingCommitment,
+      bindingNullifier,
+      holderPk: holder.holderPublicKey,
+      recoveryPk: holder.recoveryPk,
+      walletHash: holder.privateState.walletHash,
+      coverClass
+    }
   };
 }

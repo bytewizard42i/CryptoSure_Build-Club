@@ -103,12 +103,47 @@ describe('a borrowed Merkle path proves nothing', () => {
     const realRef = random32Bytes();
     const state = { ...holder.privateState, bindingSalt: random32Bytes() };
     await program.chain.call(binder, state, 'bind_policy', holder.ticket, coverClass, realRef);
-    const realBinding = program.chain.pureCircuits(binder).commit_binding({ holderPk: holder.holderPublicKey, walletHash: holder.privateState.walletHash, policyRef: realRef, coverClass }, state.bindingSalt);
+    const realBinding = program.chain.pureCircuits(binder).commit_binding({ holderPk: holder.holderPublicKey, walletHash: holder.privateState.walletHash, policyRef: realRef, coverClass, recoveryPk: holder.recoveryPk }, state.bindingSalt);
     // Claim time: the holder names a policy they were never sold, and their
     // device hands back the path of the real binding.
     const lyingDevice = { get_binding_path: ({ privateState, ledger }) => [privateState, ledger.bindings.findPathForLeaf(realBinding)] };
     await refuses(program.chain.callWithWitnesses(binder, state, lyingDevice, 'prove_binding', coverClass, random32Bytes()), WRONG_LEAF);
     await refuses(program.chain.callWithWitnesses(binder, state, lyingDevice, 'prove_binding', padTo32Bytes('cover-standard'), realRef), WRONG_LEAF);
+  });
+
+  test('policy binder: rotate_binding cannot steal a Merkle path meant for a different leaf', async () => {
+    const program = await freshProgram();
+    const { holder } = holderFor(program, 'mei-lin-zhao');
+    await givePasses(program, holder, ALL_CHECKS);
+    await program.chain.call(program.addresses.ClearanceRegistry, {}, 'grant_clearance', holder.ticket, padTo32Bytes('standard'), now(program));
+    const binder = program.addresses.PolicyBinder;
+    const coverClass = padTo32Bytes('cover-standard');
+    const realRef = random32Bytes();
+    const state = { ...holder.privateState, bindingSalt: random32Bytes() };
+    await program.chain.call(binder, state, 'bind_policy', holder.ticket, coverClass, realRef);
+    // A second, unrelated binding in the same tree, so a real path exists
+    // for a leaf that is NOT the one being rotated.
+    const { holder: other } = holderFor(program, 'theo-brandt');
+    await givePasses(program, other, ALL_CHECKS);
+    await program.chain.call(program.addresses.ClearanceRegistry, {}, 'grant_clearance', other.ticket, padTo32Bytes('standard'), now(program));
+    const otherRef = random32Bytes();
+    const otherSalt = random32Bytes();
+    await program.chain.call(binder, { ...other.privateState, bindingSalt: otherSalt }, 'bind_policy', other.ticket, coverClass, otherRef);
+    const otherBinding = program.chain.pureCircuits(binder).commit_binding({ holderPk: other.holderPublicKey, walletHash: other.privateState.walletHash, policyRef: otherRef, coverClass, recoveryPk: other.recoveryPk }, otherSalt);
+
+    // The rotating device hands back the path of the OTHER binding. The
+    // contract must notice the path's leaf is not the commitment it rebuilt.
+    const rotateState = {
+      secretKey: random32Bytes(),
+      walletHash: holder.privateState.walletHash,
+      priorHolderPk: holder.holderPublicKey,
+      priorBindingSalt: state.bindingSalt,
+      recoverySecret: holder.recoverySecret,
+      nextRecoveryPk: random32Bytes(),
+      bindingSalt: random32Bytes()
+    };
+    const lyingDevice = { get_binding_path: ({ privateState, ledger }) => [privateState, ledger.bindings.findPathForLeaf(otherBinding)] };
+    await refuses(program.chain.callWithWitnesses(binder, rotateState, lyingDevice, 'rotate_binding', coverClass, realRef), WRONG_LEAF);
   });
 });
 

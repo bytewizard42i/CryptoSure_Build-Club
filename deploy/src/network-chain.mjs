@@ -39,7 +39,7 @@
 //   IDEA: retry a call once when the node rejects it for a stale state.
 // ============================================================================
 
-import { ContractState, encodeContractAddress } from '@midnight-ntwrk/compact-runtime';
+import { ContractState, encodeContractAddress, signatureVerifyingKey } from '@midnight-ntwrk/compact-runtime';
 import { createCircuitCallTxInterface, deployContract } from '@midnight-ntwrk/midnight-js-contracts';
 // The SAME error class the protocol code catches, so `instanceof` works there.
 // (Importing this file also loads the repository root's copy of the Compact
@@ -180,26 +180,55 @@ export class NetworkChain {
    * Deploy one contract. Returns its address and the deploy transaction.
    * Every CryptoSure contract's constructor takes one argument: the first
    * admin's role key.
+   *
+   * `maintenanceSigningKey` is the contract maintenance authority key
+   * (maintenance-key.mjs). When one is supplied the SDK's stored copy is
+   * REMOVED from the private-state database straight after the deploy —
+   * the key file must stay the only copy — and getSigningKey is checked
+   * to confirm the removal landed. When undefined (the local rehearsal
+   * chain) the SDK samples and stores a key, as before.
    */
-  async deploy(contractName, ...constructorArguments) {
+  async deploy(contractName, maintenanceSigningKey, ...constructorArguments) {
     const loaded = await loadCompiledContract(contractName);
-    const deployed = await withBlockLimitDiagnosis(`deploy ${contractName}`, () => deployContract(this.#providerFactory.forContract(loaded), {
+    const providers = this.#providerFactory.forContract(loaded);
+    const deployed = await withBlockLimitDiagnosis(`deploy ${contractName}`, () => deployContract(providers, {
       compiledContract: loaded.compiledContract,
       // The constructor reads no witnesses; an empty private state is stored
       // so later calls have a slot to overwrite.
       privateStateId: CALLER_PRIVATE_STATE_ID,
       initialPrivateState: {},
-      args: constructorArguments
+      args: constructorArguments,
+      // undefined is safe here: the SDK samples a key when none is given.
+      signingKey: maintenanceSigningKey
     }));
     const { contractAddress, txId, blockHeight, status } = deployed.deployTxData.public;
     if (status !== 'SucceedEntirely') {
       throw new Error(`Deploying ${contractName} was included in block ${blockHeight} but did NOT succeed (status "${status}", tx ${txId}).`);
     }
+    if (maintenanceSigningKey !== undefined) {
+      // The SDK stored the key against the new address (submitLedger9DeployTx
+      // always does). Take it straight back out: the file outside the
+      // repository stays the only copy. Calls never read this slot — only
+      // the maintenance interfaces do — so nothing else is affected.
+      await providers.privateStateProvider.removeSigningKey(contractAddress);
+      const stillStored = await providers.privateStateProvider.getSigningKey(contractAddress);
+      if (stillStored !== null && stillStored !== undefined) {
+        throw new Error(
+          `The maintenance key for ${contractName} could not be removed from the private-state database.\n` +
+          'Next step: check the store under deploy/.local-state; the on-disk copy must not remain.'
+        );
+      }
+    }
     this.#deployed.set(contractAddress, { name: contractName, loaded, ledger: null });
     await this.refreshPublicLedger(contractAddress);
     const entry = { kind: 'deploy', contract: contractName, address: contractAddress, transactionId: txId, blockHeight };
     this.#record(entry);
-    return entry;
+    return {
+      ...entry,
+      // The PUBLIC verifying key of the authority the chain recorded. For an
+      // SDK-sampled key this is how the deployment record learns it.
+      maintenanceVerifyingKey: signatureVerifyingKey(deployed.deployTxData.private.signingKey).value
+    };
   }
 
   /**

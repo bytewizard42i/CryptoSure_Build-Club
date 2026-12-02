@@ -19,6 +19,7 @@
 //     "deployerAddress": "mn_addr_preview1...",
 //     "versions": { compiler..., sdk packages... },
 //     "roleKeys": { "source", "admin": "<public role key hex>", "operators": { "<check>": "<hex>" } },
+//     "maintenanceAuthority": { "source": "external-file"|"sdk-sampled", "verifyingKey": "<public verifying key hex>" },
 //     "contracts": { "BanListCheck": { "address", "deployTransactionId", "blockHeight", "deployedAt" }, ... },
 //     "wiringSteps": { "<step id>": { "transactionId", "blockHeight", "completedAt" }, ... }
 //   }
@@ -28,6 +29,13 @@
 //   deployment with the wrong keys (assertRecordMatchesRoleKeys in
 //   role-keys.mjs). Public role keys are on-chain values; a SECRET key is
 //   never recorded, and nothing derived from wallet-hash.key is recorded.
+//
+//   "maintenanceAuthority" does the same for the contract maintenance key:
+//   its source and the PUBLIC verifying key the chain recorded, so a later
+//   run can refuse to resume under a different one. The secret key itself
+//   is never stored (maintenance-key.mjs). For an SDK-sampled authority
+//   (local chain) verifyingKey starts null and is filled in when the first
+//   deploy lands.
 //
 // IDEAS, NOT BUILT
 //   IDEA: record the hash of each contract's verifier keys, so a later run can
@@ -61,14 +69,17 @@ export function readDeploymentRecord(networkName) {
 
 /**
  * A new, empty record.
- * @param {{networkName: string, deployerAddress: string, versions: object, roleKeys: object}} input
+ * @param {{networkName: string, deployerAddress: string, versions: object, roleKeys: object,
+ *          maintenanceAuthority: object}} input
  *        roleKeys is the PUBLIC description from role-keys.mjs
  *        publicRoleKeysForRecord(): who the admin and operators are,
- *        as the contracts will store them.
+ *        as the contracts will store them. maintenanceAuthority is the
+ *        PUBLIC description from maintenance-key.mjs
+ *        maintenanceAuthorityForRecord().
  */
-export function createDeploymentRecord({ networkName, deployerAddress, versions, roleKeys }) {
+export function createDeploymentRecord({ networkName, deployerAddress, versions, roleKeys, maintenanceAuthority }) {
   const now = new Date().toISOString();
-  return { network: networkName, createdAt: now, updatedAt: now, deployerAddress, versions, roleKeys, contracts: {}, wiringSteps: {} };
+  return { network: networkName, createdAt: now, updatedAt: now, deployerAddress, versions, roleKeys, maintenanceAuthority, contracts: {}, wiringSteps: {} };
 }
 
 /**

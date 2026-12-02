@@ -70,7 +70,9 @@ can be replaced without touching the others.
 
 The contracts call each other with Midnight's cross-contract calls, which
 need ledger 9 and Compact toolchain 0.36.1. Design notes, what is disclosed
-on-chain, and known limits: [`docs/design/protocol.md`](docs/design/protocol.md).
+on-chain, and known limits: [`docs/design/protocol.md`](docs/design/protocol.md);
+holder key recovery and rotation: [`docs/design/holder-key-recovery.md`](docs/design/holder-key-recovery.md);
+tree capacity and binder succession: [`docs/design/capacity-and-succession.md`](docs/design/capacity-and-succession.md).
 
 ### Providers are black boxes
 
@@ -89,7 +91,7 @@ Needs Node.js 22 or later and the Compact toolchain 0.36.1.
 npm install
 npm run compile   # about a minute: compiles the eight contracts with keys
 npm run demo      # clears a cast of wallets, checks pairs, binds policies
-npm test          # 112 tests
+npm test          # 129 tests
 cd deploy && npm test   # 28 more: network deployment tooling and real wallet signatures
 ```
 

@@ -123,3 +123,19 @@ export async function deployProgram(programConfig, options = {}) {
     walletHashKey: deriveDemoSecretKey('program-wallet-hash-key')
   };
 }
+
+/**
+ * Deploy one more PolicyBinder on the program's chain and wire it like the
+ * first: same ClearanceRegistry, same cover classes. Used for binder
+ * SUCCESSION (predecessor/retire) and tests that need a second binder.
+ * Returns the new binder's address; it is NOT added to program.addresses,
+ * because the program's PolicyBinder stays the one everything else uses.
+ */
+export async function deployAdditionalBinder(program) {
+  const binder = await program.chain.deploy('PolicyBinder', program.roleKeyOf(program.admin));
+  await program.chain.call(binder, program.admin, 'set_clearance_registry', LocalChain.contractReference(program.addresses.ClearanceRegistry));
+  for (const [coverClass, requiredProfile] of namedEntries(program.config.coverClasses)) {
+    await program.chain.call(binder, program.admin, 'define_cover_class', padTo32Bytes(coverClass), padTo32Bytes(requiredProfile));
+  }
+  return binder;
+}

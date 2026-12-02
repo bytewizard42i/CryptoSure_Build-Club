@@ -140,6 +140,34 @@ The folder must never be inside this repository — the scripts refuse that. Eac
 
 On the local rehearsal chain the built-in demo keys are used automatically and this is not needed. Keys derived from labels in this repository are public knowledge — that is why the Nov 2026 Preview deployment is retired.
 
+## Maintenance authority key
+
+Each contract has a **maintenance authority** — the key that can insert, remove or replace any circuit's verifier key (that is: rewrite the contract's code on-chain). It is **separate** from the deployer seed and from all seven role keys. It is needed only for deploys and later upgrades — `npm run clearance` and `status` never read it.
+
+By default the SDK *samples* this key at deploy time and stores it in the private-state database, encrypted only by the deployer seed — so whoever holds the seed holds the upgrade power. On public networks we instead require the key in a file outside the repository:
+
+```bash
+# 1. Generate the file (SDK-sampled key, mode 600, never overwrites):
+npm run generate-maintenance-key -- --file /path/outside/the/repo/maintenance.key
+
+# 2. Point the scripts at it in deploy/.env:
+#    CRYPTOSURE_MAINTENANCE_KEY_FILE=/path/outside/the/repo/maintenance.key
+```
+
+After each successful deploy the scripts remove the SDK's copy from the private-state database, so the file is the only copy. The deployment record stores only the *public verifying key*, and a resume under a different authority is refused before any transaction. On the local chain the SDK-sampled key is kept when the variable is unset.
+
+## Holder kits
+
+Holder and recovery secrets are also never derived from public data on a real network. `npm run clearance` (with `--bind-policy`) and `npm run rotate-holder-key` require a folder outside the repository:
+
+```bash
+#    CRYPTOSURE_HOLDER_KITS_FOLDER=/path/outside/the/repo/holder-kits
+```
+
+One `<subjectId>.holder-kit.json` per holder, created automatically on first use (folder mode 700, file mode 600): a random holder secret and a random recovery secret, plus the binding data `saveBindingToHolderKit` records after each `bind_policy` — everything the holder needs later to prove or rotate. `rotate-holder-key` rewrites the kit only after the rotation transaction is confirmed and keeps the old one as `*.superseded.json`. On the local chain demo values are used and no kits exist.
+
+*Caveat, by design of this demo:* the kit keeps the recovery secret in the same file as the holder secret — convenient, but it means a thief with the kit has everything. For a real holder the recovery secret lives apart from the device; see `docs/design/holder-key-recovery.md`.
+
 ## What has actually been run
 
 Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after the indexer reported the transaction in a block with status `SucceedEntirely`.
@@ -188,7 +216,7 @@ Note the two npm scopes: `@midnight-ntwrk/` (with a hyphen) for Midnight.js and 
 ## Things to know before trusting a deployment
 
 - **Role keys are external files on public networks.** The admin, operator and wallet-hash keys must come from a folder outside this repository (`CRYPTOSURE_ROLE_KEYS_FOLDER`, see [Role keys](#role-keys)); the scripts refuse a public network without it. The demo keys derived from labels (`protocol/encoding.mjs`, `deriveDemoSecretKey`) are allowed only on the local rehearsal chain. The Nov 2026 Preview deployment ran on demo keys and is retired for exactly this reason.
-- **The private-state database** (`.local-state/<network>/`, git-ignored) holds each contract's maintenance key, encrypted with a password derived from the seed. Deleting it does not affect the deployed contracts' normal operation, but the maintenance keys in it cannot be recreated.
+- **The private-state database** (`.local-state/<network>/`, git-ignored) holds contract private state; on public networks the maintenance key is NOT left here (it lives in `CRYPTOSURE_MAINTENANCE_KEY_FILE` and the SDK's copy is removed after deploy — see [Maintenance authority key](#maintenance-authority-key)). On the local chain, where that variable is unset, the SDK-sampled key is still kept in this database.
 - **Noise.** The wallet SDK prints `RPC-CORE: ... disconnected ... Normal Closure` lines and occasional `level=WARN` lines while it works. They are not failures.
 - **Time.** Contracts check "issued at" against the block's time. The scripts report "now" as the computer's clock minus 30 seconds so a slightly fast clock does not cause a refusal.
 - **Witnesses are a copy.** `src/witnesses.mjs` repeats the table in `protocol/local-chain.mjs` because that file does not export it. A test checks the copy covers every witness the compiled contracts declare.
@@ -220,6 +248,10 @@ Neither is wired into the clearance flow yet: the mock wallet-control provider s
 | `src/network-program.mjs` | The program as data: role holders, the 19 wiring steps |
 | `src/role-keys.mjs` | Reads the seven role keys from outside the repo; demo keys only on the local chain; the record-vs-keys check |
 | `src/generate-role-keys.mjs` | `npm run generate-role-keys -- --folder <path>`: mints the seven key files |
+| `src/maintenance-key.mjs` | Reads the contract maintenance authority key from outside the repo; same refusal rules as role keys |
+| `src/generate-maintenance-key.mjs` | `npm run generate-maintenance-key -- --file <path>`: mints the maintenance key file |
+| `src/holder-kit.mjs` | Per-holder `<subjectId>.holder-kit.json`: real holder + recovery secrets and the binding data needed to prove/rotate |
+| `src/rotate-holder-key.mjs` | `npm run rotate-holder-key -- --subject <id>`: on-chain holder key rotation against the deployed binder |
 | `src/deployment-record.mjs` | Reads and writes `deployments/<network>.json` |
 | `src/session.mjs` | Opens wallet + providers + chain for a script; stops with instructions when a person is needed |
 | `src/check-address.mjs` | Step 1 |
@@ -229,5 +261,5 @@ Neither is wired into the clearance flow yet: the mock wallet-control provider s
 | `src/midnight-wallet-signer.mjs` | Sign and verify with a real Midnight unshielded key |
 | `src/connector-wallet-signer.mjs` | The same for a browser wallet (UNTESTED-IN-BROWSER) |
 | `local-network/compose.yml` | The local rehearsal chain |
-| `tests/*.test.mjs` | 28 tests, no network |
+| `tests/*.test.mjs` | 51 tests, no network |
 | `.env.example`, `.gitignore` | Optional settings; what must never be committed |

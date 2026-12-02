@@ -56,21 +56,34 @@ export const DEFAULT_CHECK_ORDER = ['banList', 'walletControl', 'region', 'ident
  * `privateState` is what the contracts' witnesses read; none of it is ever
  * written on-chain as-is.
  *
- * DEMO ONLY: the secret key is derived from the subject id so runs repeat.
+ * The holder also holds a RECOVERY SECRET, meant to be stored apart from
+ * the device (a written backup, a recovery kit). Its public half,
+ * `recoveryPk`, rides on the device because every binding commitment seals
+ * it. A lost or stolen device can then be replaced by rotate_binding:
+ * the recovery secret plus the kit's copy of the device's data is enough.
+ *
+ * DEMO ONLY: both secrets are derived from the subject id so runs repeat.
+ * deploy/src/holder-kit.mjs supplies real random secrets on a network.
  */
-export function createHolder(program, { subjectId, wallet }) {
-  const secretKey = deriveDemoSecretKey(`holder:${subjectId}`);
+export function createHolder(program, { subjectId, wallet, secretKey, recoverySecret }) {
+  const holderSecretKey = secretKey ?? deriveDemoSecretKey(`holder:${subjectId}`);
+  const holderRecoverySecret = recoverySecret ?? deriveDemoSecretKey(`holder-recovery:${subjectId}`);
   const walletHash = deriveWalletHash(program.walletHashKey, wallet);
   const ticketSalt = random32Bytes();
   const pure = program.chain.pureCircuits(program.addresses.PolicyBinder);
-  const holderPublicKey = pure.derive_holder_key(secretKey);
+  const holderPublicKey = pure.derive_holder_key(holderSecretKey);
+  const recoveryPk = pure.derive_recovery_key(holderRecoverySecret);
   return {
     subjectId,
     wallet,
     holderPublicKey,
+    // Kept apart from the device in real use; carried here so demo callers
+    // can rotate without plumbing (see protocol/rotate-holder-key.mjs).
+    recoverySecret: holderRecoverySecret,
+    recoveryPk,
     // The ticket: the public handle every pass and clearance is stamped on.
     ticket: pure.derive_ticket(holderPublicKey, walletHash, ticketSalt),
-    privateState: { secretKey, walletHash, ticketSalt }
+    privateState: { secretKey: holderSecretKey, walletHash, ticketSalt, recoveryPk }
   };
 }
 

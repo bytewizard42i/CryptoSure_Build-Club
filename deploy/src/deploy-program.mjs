@@ -40,6 +40,7 @@ import { CONTRACT_NAMES_IN_DEPLOY_ORDER } from './compiled-contracts.mjs';
 import { createDeploymentRecord, deploymentRecordPath, readDeploymentRecord, saveDeploymentRecord } from './deployment-record.mjs';
 import { addressesFromRecord, createRoleKeyFunction, listWiringSteps, validateProgramConfig } from './network-program.mjs';
 import { assertRecordMatchesRoleKeys, publicRoleKeysForRecord, readRoleKeysForNetwork } from './role-keys.mjs';
+import { assertRecordMatchesMaintenanceAuthority, maintenanceAuthorityForRecord, readMaintenanceKeyForNetwork } from './maintenance-key.mjs';
 import { openNetworkSession, runAsScript } from './session.mjs';
 import { readProofServerHealth } from './check-status.mjs';
 
@@ -50,7 +51,7 @@ function readProgramConfig() {
   return programConfig;
 }
 
-async function deployMissingContracts({ chain, record, adminRoleKey, contractNames }) {
+async function deployMissingContracts({ chain, record, adminRoleKey, maintenance, contractNames }) {
   for (const contractName of contractNames) {
     const existing = record.contracts[contractName];
     if (existing !== undefined) {
@@ -59,7 +60,12 @@ async function deployMissingContracts({ chain, record, adminRoleKey, contractNam
       continue;
     }
     console.log(`  deploy  ${contractName.padEnd(20)} proving and submitting...`);
-    const deployed = await chain.deploy(contractName, adminRoleKey);
+    const deployed = await chain.deploy(contractName, maintenance.signingKey, adminRoleKey);
+    // With an SDK-sampled key (local chain) the record learns the authority's
+    // public verifying key from the first deploy that lands.
+    if (record.maintenanceAuthority.verifyingKey === null) {
+      record.maintenanceAuthority.verifyingKey = deployed.maintenanceVerifyingKey;
+    }
     record.contracts[contractName] = {
       address: deployed.address,
       deployTransactionId: deployed.transactionId,
@@ -104,6 +110,9 @@ async function main() {
     // network, demo keys on the local rehearsal chain (see role-keys.mjs).
     const roleKeys = readRoleKeysForNetwork(network);
     const roleKeyOf = await createRoleKeyFunction();
+    // The contract maintenance authority key, likewise held outside the
+    // repository on a public network (maintenance-key.mjs).
+    const maintenance = readMaintenanceKeyForNetwork(network);
 
     const record = readDeploymentRecord(network.name) ?? createDeploymentRecord({
       networkName: network.name,
@@ -113,7 +122,8 @@ async function main() {
         proofServer: (await readProofServerHealth()).version,
         packages: installedSdkVersions()
       },
-      roleKeys: publicRoleKeysForRecord(roleKeys, roleKeyOf)
+      roleKeys: publicRoleKeysForRecord(roleKeys, roleKeyOf),
+      maintenanceAuthority: maintenanceAuthorityForRecord(maintenance.source, maintenance.signingKey)
     });
     if (record.deployerAddress !== wallet.unshieldedAddress) {
       throw new Error(
@@ -122,14 +132,16 @@ async function main() {
       );
     }
     // Refuse to resume a deployment made with different role keys BEFORE
-    // any transaction is sent.
+    // any transaction is sent. The same for the maintenance authority.
     assertRecordMatchesRoleKeys(record, roleKeys, roleKeyOf);
+    assertRecordMatchesMaintenanceAuthority(record, maintenance);
 
     console.log(`\nContracts${onlyFirstContract ? ' (--only-first: just the first one)' : ''}:`);
     await deployMissingContracts({
       chain,
       record,
       adminRoleKey: roleKeyOf(roleKeys.admin),
+      maintenance,
       contractNames: onlyFirstContract ? CONTRACT_NAMES_IN_DEPLOY_ORDER.slice(0, 1) : CONTRACT_NAMES_IN_DEPLOY_ORDER
     });
     if (onlyFirstContract) {
