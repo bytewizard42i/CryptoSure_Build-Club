@@ -8,15 +8,17 @@ holder.
 
 It has its own `package.json` so the repository root stays dependency-light.
 
-> **Where things stand (updated after the mentor review of 4b06936, issue #1).**
-> The whole flow ran end to end twice. On a **local rehearsal chain** (same node,
-> indexer and proof server versions as the public networks, real proofs, real
-> cross-contract calls). And on **Preview** in Nov 2026: the wallet was funded,
-> all eight contracts were deployed and wired, and one clearance plus a policy
-> binding ran end to end. **But** that Preview deployment used the public demo
-> role keys — keys anyone can rebuild from this repository — so it is **retired**
-> (see [deployments/archive/README.md](deployments/archive/README.md)).
-> A redeployment with role keys kept outside the repo is pending.
+> **Where things stand (1 Dec 2026).** The program is LIVE on **Preview**:
+> all eight contracts deployed and wired, one clearance plus a policy binding
+> ran end to end, and one holder-key rotation ran on-chain — all with real
+> proofs, with the role keys and the maintenance key in files outside this
+> repository, and the maintenance key removed from the private-state database
+> after every deploy. The record is [deployments/preview.json](deployments/preview.json).
+> The whole flow also ran end to end on a **local rehearsal chain** (same node,
+> indexer and proof server versions as the public networks). The Nov 2026
+> Preview deployment used the public demo role keys — keys anyone can rebuild
+> from this repository — so it is **retired** (see
+> [deployments/archive/README.md](deployments/archive/README.md)).
 > See [What has actually been run](#what-has-actually-been-run).
 
 ## The pieces, in plain words
@@ -192,7 +194,7 @@ Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after t
 
 The local chain was erased afterwards, so its addresses and transaction ids no longer exist anywhere.
 
-**The Preview column describes the Nov 2026 deployment, which is RETIRED:** it ran with the public demo role keys, so anyone can act as admin/operator on those contracts. Its record is kept for history in [deployments/archive/](deployments/archive/README.md). A redeployment with `CRYPTOSURE_ROLE_KEYS_FOLDER` keys is pending and has not been run.
+**The Preview column mixes two deployments.** Rows confirmed in Nov 2026 ran on the demo-key deployment, which is RETIRED: anyone can act as admin/operator on those contracts, and its record is kept for history in [deployments/archive/](deployments/archive/README.md). On **1 Dec 2026** the whole flow ran again on Preview with the keys outside the repository: all eight contracts deployed and wired (the 10-circuit PolicyBinder fit the block limit), one clearance + `bind_policy` + `prove_binding` ran end to end for bonnie-lachance, and `rotate_binding` plus a post-rotation `prove_binding` confirmed the holder-key rotation on-chain. That record is [deployments/preview.json](deployments/preview.json).
 
 ## Versions
 

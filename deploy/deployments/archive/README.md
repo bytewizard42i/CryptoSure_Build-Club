@@ -16,8 +16,11 @@ That is why the scripts now refuse them:
 - records made before external role keys existed have no `roleKeys` field,
   and `assertRecordMatchesRoleKeys` (`deploy/src/role-keys.mjs`) sends
   them here;
-- a redeployment with keys kept outside the repository
-  (`CRYPTOSURE_ROLE_KEYS_FOLDER`) is pending.
+- the redeployment they warned about has since happened: on 1 Dec 2026
+  all eight contracts were deployed and wired on Preview with the role
+  keys and the maintenance key in files outside this repository, one
+  clearance + policy binding ran end to end, and one holder-key rotation
+  ran on-chain — the live record is `../preview.json`.
 
 | File | What it was |
 | --- | --- |
