@@ -117,5 +117,12 @@ resumed straight into the insert. `npm run succeed-binder` ran the whole
 handover live: the second PolicyBinder deploy fit the block limit, proofs
 against the retired binder kept working, a re-bind of an already-bound
 wallet was refused through the cross-contract check, and rotations on the
-retired binder still work. *Not yet exercised:* any of this on a public
-network.
+retired binder still work. *Exercised on Preview (1 Dec 2026):* the same
+exercise and the full succession ran on the live network — the verifier
+key was removed and reinserted signed with the external key (circuit dead
+for 3 blocks in between), the first binder was retired naming the
+successor, proofs and a rotation on the retired binder still pass, a
+re-bind was refused through the cross-contract check, and a fresh holder
+bound into the successor. Preview now has two PolicyBinders; the successor
+`ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279` is the
+active one.

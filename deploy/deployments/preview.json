@@ -1,7 +1,7 @@
 {
   "network": "preview",
   "createdAt": "2026-12-02T00:23:44.685Z",
-  "updatedAt": "2026-12-02T00:33:33.835Z",
+  "updatedAt": "2026-12-02T02:56:02.463Z",
   "deployerAddress": "mn_addr_preview17jsz4gpr2t3qsw3nmw2hert4tc0ltu84d86lnc45rjgv4cp8muwsxqpqgh",
   "versions": {
     "compactCompiler": "0.36.1",
@@ -84,10 +84,10 @@
       "deployedAt": "2026-12-02T00:25:50.628Z"
     },
     "PolicyBinder": {
-      "address": "7e5a624cbb4819faf3e3221a8ac84665c863bc051a378454e846f5dc043c723d",
-      "deployTransactionId": "0033e46f5f58ab1df82a5cd6ad5297c05f51990d9bd6a3bfe4888296a89aeb69c0",
-      "blockHeight": 358498,
-      "deployedAt": "2026-12-02T00:26:09.404Z"
+      "address": "ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279",
+      "deployTransactionId": "00effa864aa5e08f0861e4e60df3889c323363a735f664f651498001dad0ff24d5",
+      "blockHeight": 359979,
+      "deployedAt": "2026-12-02T02:54:14.595Z"
     }
   },
   "wiringSteps": {
@@ -224,5 +224,32 @@
       "blockHeight": 358572,
       "completedAt": "2026-12-02T00:33:33.835Z"
     }
-  }
+  },
+  "maintenanceExercises": [
+    {
+      "contract": "PairReceipt",
+      "circuit": "set_receipt_life",
+      "at": "2026-12-02T02:44:53.010Z",
+      "removeTransactionId": "00b3cfd01193afb39cde2b12c8e733a75f6cf3a3252e6febe8160ca69abbfa810a",
+      "removeBlockHeight": 359889,
+      "callWhileRemoved": "Error: PairReceipt.set_receipt_life could not be sent: Operation 'set_receipt_life' is undefined for contract '50102b74aee3060c2fcbf4c56081de7cf0bc",
+      "insertTransactionId": "0027a84295d730becc24263ae9ab3d36774b0236404c41420bbf4abc76ae42a906",
+      "insertBlockHeight": 359892,
+      "bytesEqualToBuild": true,
+      "callAfterTransactionId": "001af08e592e85b99c78a888fd811777e7b01d681647ea57d3414384988651925b",
+      "callAfterBlockHeight": 359899
+    }
+  ],
+  "retiredBinders": [
+    {
+      "address": "7e5a624cbb4819faf3e3221a8ac84665c863bc051a378454e846f5dc043c723d",
+      "deployTransactionId": "0033e46f5f58ab1df82a5cd6ad5297c05f51990d9bd6a3bfe4888296a89aeb69c0",
+      "blockHeight": 358498,
+      "deployedAt": "2026-12-02T00:26:09.404Z",
+      "retiredAt": "2026-12-02T02:56:02.463Z",
+      "retireTransactionId": "00f0fc052a9a3d8df44d3c3dc2be3c58fc7a118e5f44bddb0261d1f5b11165773f",
+      "retireBlockHeight": 359997,
+      "successorAddress": "ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279"
+    }
+  ]
 }

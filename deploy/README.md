@@ -201,15 +201,15 @@ Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after t
 | "basic" clearance incl. `grant_clearance` (calls 2 contracts) | **confirmed** | confirmed | cross-contract |
 | "standard" clearance, `grant_clearance` (calls 5 contracts) | **confirmed** | confirmed | six contracts in one transaction |
 | `bind_policy` + `prove_binding` | **confirmed** | confirmed | cross-contract |
-| Maintenance key exercise (remove + reinsert one verifier key) | not yet | **confirmed** (1 Dec 2026) | wrong key refused by the node; circuit dead blocks 206-209; byte-equal after insert; kill-resume confirmed |
-| Binder succession (`succeed-binder`) | not yet | **confirmed** (1 Dec 2026) | second PolicyBinder fit the block limit; proofs/rotations on the retired binder keep working; re-bind refused cross-contract |
+| Maintenance key exercise (remove + reinsert one verifier key) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | wrong key refused by the node (`1010: Custom error: 135`); Preview circuit dead blocks 359889-359892; byte-equal after insert; kill-resume confirmed on local |
+| Binder succession (`succeed-binder`) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | second PolicyBinder fit the block limit on both networks; proofs/rotations on the retired binder keep working; re-bind refused cross-contract |
 | Preprod (Blockfrost) | **UNTESTED** | | URL shapes are from a brief, WebSocket URLs are a guess |
 | Headless wallet signing + verification | 15 tests pass | | offline |
 | Browser wallet signing adapter | **UNTESTED-IN-BROWSER** | | 5 tests against a fake wallet only |
 
 The local chain was erased afterwards, so its addresses and transaction ids no longer exist anywhere.
 
-**The Preview column mixes two deployments.** Rows confirmed in Nov 2026 ran on the demo-key deployment, which is RETIRED: anyone can act as admin/operator on those contracts, and its record is kept for history in [deployments/archive/](deployments/archive/README.md). On **1 Dec 2026** the whole flow ran again on Preview with the keys outside the repository: all eight contracts deployed and wired (the 10-circuit PolicyBinder fit the block limit), one clearance + `bind_policy` + `prove_binding` ran end to end for bonnie-lachance, and `rotate_binding` plus a post-rotation `prove_binding` confirmed the holder-key rotation on-chain. That record is [deployments/preview.json](deployments/preview.json).
+**The Preview column mixes two deployments.** Rows confirmed in Nov 2026 ran on the demo-key deployment, which is RETIRED: anyone can act as admin/operator on those contracts, and its record is kept for history in [deployments/archive/](deployments/archive/README.md). On **1 Dec 2026** the whole flow ran again on Preview with the keys outside the repository: all eight contracts deployed and wired (the 10-circuit PolicyBinder fit the block limit), one clearance + `bind_policy` + `prove_binding` ran end to end for bonnie-lachance, and `rotate_binding` plus a post-rotation `prove_binding` confirmed the holder-key rotation on-chain. Later the same day the maintenance key was exercised for real (one verifier key removed and reinserted, signed with the external key) and the first binder was **retired in favour of a successor**: Preview now has two PolicyBinders, of which `ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279` is the ACTIVE one — new bindings go there, while everything bound in the retired one still proves and rotates. The record, including the succession and the exercise, is [deployments/preview.json](deployments/preview.json).
 
 ## Versions
 
