@@ -1,7 +1,7 @@
 {
   "network": "preview",
   "createdAt": "2026-12-02T00:23:44.685Z",
-  "updatedAt": "2026-12-02T02:56:02.463Z",
+  "updatedAt": "2026-12-06T05:02:38.878Z",
   "deployerAddress": "mn_addr_preview17jsz4gpr2t3qsw3nmw2hert4tc0ltu84d86lnc45rjgv4cp8muwsxqpqgh",
   "versions": {
     "compactCompiler": "0.36.1",
@@ -34,7 +34,8 @@
       "identity": "07fd9320f2ef596e558dedd0f5e94c254500485885b7f33efc9a0f0126c1072f",
       "education": "143fc6405431f779b84b5239adfcd16c74e595cf8cd1f57c1f9b9a06712201a3",
       "walletControl": "6f32171e135209c9d6366c447bf4e32032f7a7b30af878a59574e91a68942e48"
-    }
+    },
+    "walletHashKeyFingerprint": "33375dcb7182d2d81886e86115402777ec8e52bec0ebb1f6eea66da5e4c8a3dc"
   },
   "maintenanceAuthority": {
     "source": "external-file",
@@ -250,6 +251,60 @@
       "retireTransactionId": "00f0fc052a9a3d8df44d3c3dc2be3c58fc7a118e5f44bddb0261d1f5b11165773f",
       "retireBlockHeight": 359997,
       "successorAddress": "ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279"
+    }
+  ],
+  "verifierKeyUpgrades": [
+    {
+      "contract": "PolicyBinder",
+      "address": "7e5a624cbb4819faf3e3221a8ac84665c863bc051a378454e846f5dc043c723d",
+      "buildCommit": "02b8cb7fa08a8d46ae3a5109d174166c3a712e77",
+      "at": "2026-12-06T05:00:13.456Z",
+      "circuits": [
+        {
+          "circuitId": "require_unbound",
+          "oldKeySha256": "b09383d2a85db753ba6150aa18533db6dd8a06a776c5cda83477f89bc7dbadb8",
+          "newKeySha256": "a46abaada51ef55d164a25d36be0380b7113ad91529744a9c5aac6078d3ecfc4",
+          "removeTransactionId": "00d8f44a2e2dbd44f459a5119797f3fbf78d0ccd10d64611f469dd47f49b4ac95f",
+          "removeBlockHeight": 418820,
+          "insertTransactionId": "0051875dcf0615a7bf4d07f37eb7b1d2af782a4e7e2c9b35bd8617b877a64d27bd",
+          "insertBlockHeight": 418823
+        },
+        {
+          "circuitId": "rotate_binding",
+          "oldKeySha256": "7f1a8446cdf8b8ad267c9618dc0dd93793e0b19d7deacc1cd1586947461ee798",
+          "newKeySha256": "556c309f15a168885ef83ea3fbb38d499a6034d6a45736b102dd48a534612d5b",
+          "removeTransactionId": "00a6afc8d8c38e62fe975bac167dacb090f8035df651f33fdfda2db58168a1d739",
+          "removeBlockHeight": 418826,
+          "insertTransactionId": "000a15b57f66ad251e6c9bef83a93ca57db19635cf1c60c886456afcffdd196207",
+          "insertBlockHeight": 418829
+        }
+      ]
+    },
+    {
+      "contract": "PolicyBinder",
+      "address": "ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279",
+      "buildCommit": "02b8cb7fa08a8d46ae3a5109d174166c3a712e77",
+      "at": "2026-12-06T05:01:26.917Z",
+      "circuits": [
+        {
+          "circuitId": "require_unbound",
+          "oldKeySha256": "b09383d2a85db753ba6150aa18533db6dd8a06a776c5cda83477f89bc7dbadb8",
+          "newKeySha256": "a46abaada51ef55d164a25d36be0380b7113ad91529744a9c5aac6078d3ecfc4",
+          "removeTransactionId": "00df1b5b65c36a2ae5f470013c4e48defb6cd23386e9db2159932bd4fde8faf562",
+          "removeBlockHeight": 418832,
+          "insertTransactionId": "0038dd8b26c32d195dcbbd1d85efc9f45eeb34e349d1c9b0c1e9834635aeea6a1a",
+          "insertBlockHeight": 418835
+        },
+        {
+          "circuitId": "rotate_binding",
+          "oldKeySha256": "7f1a8446cdf8b8ad267c9618dc0dd93793e0b19d7deacc1cd1586947461ee798",
+          "newKeySha256": "556c309f15a168885ef83ea3fbb38d499a6034d6a45736b102dd48a534612d5b",
+          "removeTransactionId": "007b80cc2663dc6ec2d75dc289a18b5249380c3b9852c9fc050a06f30facf232d0",
+          "removeBlockHeight": 418838,
+          "insertTransactionId": "00895d3174cef77ff5b75387b8d377daa649b73640ec9a830d96b8412c217af361",
+          "insertBlockHeight": 418841
+        }
+      ]
     }
   ]
 }
