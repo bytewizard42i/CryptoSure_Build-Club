@@ -56,6 +56,9 @@ witnesses for, minus the secrets it generates:
 | Field | Where it comes from |
 |---|---|
 | `priorHolderPk`, `priorBindingSalt`, `walletHash`, `policyRef`, `coverClass` | the device / insurer's record |
+| `recoverySecret` | kept apart — written down, a separate kit |
+| `newSecretKey` | generated fresh on the new device |
+| `nextRecoverySecret` | generated fresh for the new kit |
 
 The insurer's record is the **public** part of the holder's record only:
 binding commitment, nullifier, `holderPk`, `recoveryPk`, `policyRef`,
@@ -63,9 +66,6 @@ binding commitment, nullifier, `holderPk`, `recoveryPk`, `policyRef`,
 it — must never be handed to the insurer: with it the insurer could compute
 the nullifier of any wallet it screens, which is the test the keyed
 nullifier exists to prevent.
-| `recoverySecret` | kept apart — written down, a separate kit |
-| `newSecretKey` | generated fresh on the new device |
-| `nextRecoverySecret` | generated fresh for the new kit |
 
 `deploy/src/holder-kit.mjs` writes this file on public networks
 (`CRYPTOSURE_HOLDER_KITS_FOLDER`), and `deploy/src/rotate-holder-key.mjs`
@@ -120,7 +120,12 @@ lives, elsewhere pass the same value.
 - **No protection against a stolen kit.** Whoever holds the recovery
   secret plus the device data can move the binding to a key they control.
   That is the entire point of the mechanism and the reason the recovery
-  secret must live apart from the device.
+  secret must live apart from the device. Because the chain only ever sees
+  the recovery secret inside the holder's witness at rotation time,
+  threshold splitting of the recovery secret across independent parties or
+  locations (so no single loss freezes a binding and no single custodian
+  can act alone) is a purely off-chain extension that needs no contract
+  change.
 
 ## What would replace it
 

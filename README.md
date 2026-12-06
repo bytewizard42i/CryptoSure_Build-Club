@@ -16,10 +16,16 @@ insurance market just hasn't been built for it yet. We're building it.
 - Coverage that knows what it covers: written scope, bound to the policy,
   no ambiguity at claim time
 - Education-gated protection: the safest holders earn the best terms
+- Verifiable risk-based terms: custody hygiene, recovery readiness, and
+  continuity controls proven cryptographically — so stronger protection
+  can earn better terms without self-reporting
 - Loss prevention as a feature: tooling that intervenes at dangerous
   moments, not after them
 - Privacy-first verification: proving what matters without exposing who
   you are or what you hold
+- Resilient, non-custodial recovery and continuity: protecting bindings
+  against single-point key loss or estate handoff without giving any single
+  party unilateral control
 - Recovery-aware claims: claims that trace and fight, not just pay
 
 ## The Build Club MVP: clear a wallet once, use it two ways
@@ -91,8 +97,8 @@ Needs Node.js 22 or later and the Compact toolchain 0.36.1.
 npm install
 npm run compile   # about a minute: compiles the eight contracts with keys
 npm run demo      # clears a cast of wallets, checks pairs, binds policies
-npm test          # 129 tests
-cd deploy && npm test   # 59 more: network deployment tooling and real wallet signatures
+npm test          # 133 tests
+cd deploy && npm test   # 62 more: network deployment tooling and real wallet signatures
 ```
 
 Most of the tests call the contracts directly, skipping our own software, to
@@ -105,7 +111,7 @@ device that lies to the contracts about its private inputs.
 |---|---|
 | The eight contracts | **Real.** Compiled with full proving keys; the tests and demo run the compiled circuits. |
 | Cross-contract calls | **Real code path, run locally.** The Compact runtime executes them against local contract state. |
-| The chain | **Local stand-in** here; `deploy/` deploys to a real network. On **Preview**, 1 Dec 2026: all eight contracts deployed and wired, one clearance + policy binding ran end to end, a holder-key rotation ran on-chain, the external maintenance key was exercised (one verifier key removed and reinserted), and the first PolicyBinder was retired in favour of a successor — Preview now has two binders, the successor active — all with real proofs and with the role keys and the maintenance key in files outside this repository ([deploy/deployments/preview.json](deploy/deployments/preview.json)). The Nov 2026 deployment, which used the public demo keys, is retired ([deploy/deployments/archive/README.md](deploy/deployments/archive/README.md)). |
+| The chain | **Local stand-in** here; `deploy/` deploys to a real network. On **Preview**, 1 Dec 2026: all eight contracts deployed and wired, one clearance + policy binding ran end to end, a holder-key rotation ran on-chain, the external maintenance key was exercised (one verifier key removed and reinserted), and the first PolicyBinder was retired in favour of a successor — Preview now has two binders, the successor active — all with real proofs and with the role keys and the maintenance key in files outside this repository ([deploy/deployments/preview.json](deploy/deployments/preview.json)). On 6 Dec 2026, both live binders were upgraded in place through the maintenance authority (verifier keys swapped for `require_unbound` and `rotate_binding`, followed by a live rotation in the retired binder). The Nov 2026 deployment, which used the public demo keys, is retired ([deploy/deployments/archive/README.md](deploy/deployments/archive/README.md)). |
 | Providers | **Mock.** Synthetic answers from `fixtures/mock-subjects.json`. |
 | Wallet signatures | **Real format, new code.** `deploy/src/midnight-wallet-signer.mjs` makes and checks genuine Midnight BIP-340 Schnorr signatures. Untested against a real browser wallet. |
 | The people | **Fictional**, from the public [TestTown](https://github.com/bytewizard42i/TestTownDIDz) test population. Their wallets are unfunded test addresses. |
