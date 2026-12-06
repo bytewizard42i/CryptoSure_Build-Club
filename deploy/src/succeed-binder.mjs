@@ -23,9 +23,10 @@
 // RESUMABLE, LIKE deploy-program
 //   Every step is recorded in deployments/<network>.json under
 //   pendingSuccession.steps as soon as it lands; a rerun skips what is
-//   already there. A completed succession leaves no pendingSuccession, and
-//   rerunning then prints "nothing to do" (unless --again is passed, which
-//   starts the NEXT generation).
+//   already there. A completed succession leaves no pendingSuccession: the
+//   steps move to retiredBinders[].successionSteps so the successor's
+//   wiring transactions stay on record. Rerunning then prints "nothing to
+//   do" (unless --again is passed, which starts the NEXT generation).
 //
 // WHAT IT NEEDS
 //   The role keys (admin signs every step) and the maintenance key file
@@ -173,7 +174,7 @@ async function main() {
       retireBlockHeight: pending.steps['retire-predecessor'].blockHeight
     });
     saveDeploymentRecord(record);
-    console.log('  record  the successor is now contracts.PolicyBinder; the old binder is in retiredBinders');
+    console.log('  record  the successor is now contracts.PolicyBinder; the old binder and the handover transactions are in retiredBinders');
 
     // ---- 5. read both ledgers back off the chain ---------------------------
     const ledgers = await readSuccessionLedgers(session.chain, currentActive.address, pending.address);

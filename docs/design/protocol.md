@@ -289,9 +289,28 @@ halves of this behaviour.
 `release_binding` now takes the nullifier rather than the wallet hash,
 because the admin can no longer derive it. The insurer records it from the
 `bind_policy` transaction it took part in. An insurer that loses that record
-cannot release the wallet. (After a rotation the insurer must name the NEW
-binding commitment and should release both nullifiers — see the contract
-header.)
+cannot release the wallet. **After a rotation the insurer names the NEW
+binding commitment and the NEW key's nullifier, and LEAVES the old key's
+nullifier in the set.** The old nullifier is the lock that stops the old
+key — which a thief may still hold, together with a wallet-control
+attestation good for 30 days — from binding the wallet again. Removing it
+is what would let them. See the contract header, "Releasing a rotated
+binding". **Across generations, release in every binder.** A binding made
+in a successor leaves its nullifier in every binder below it (see
+capacity-and-succession.md, the mark), so releasing it only where it lives
+does not free the wallet-and-key: the successor's next bind walks down
+and meets the mark. The admin calls `release_binding` in every binder of
+the chain; the `binding` argument is only meaningful where the binding
+lives, elsewhere pass the same value.
+
+**What the insurer may hold.** The record the holder keeps after
+`bind_policy` (`holderRecord` in `protocol/bind-policy.mjs`) has a public
+part and a secret part. The insurer gets only the public part — binding
+commitment, nullifier, `holderPk`, `recoveryPk`, `policyRef`, `coverClass`
+— which is all a later `release_binding` needs. The holder's secret key and
+the `bindingState` that carries it must never go to the insurer: with the
+secret the insurer could compute the nullifier of any wallet it screens,
+which is exactly the test the keyed nullifier exists to prevent.
 
 Since then `PolicyBinder` has grown two more pieces. Every binding now
 carries a committed **recovery key**, and `rotate_binding` lets the holder
@@ -300,12 +319,58 @@ old key, at the price that a rotation is linkable to the original bind.
 And a binder is no longer permanent: `retire` + `set_predecessor` let a
 successor take over while the old tree keeps proving what it holds
 (`require_unbound` walks the chain so a wallet bound in an earlier
-generation cannot re-bind). Both are detailed in
-[holder-key-recovery.md](holder-key-recovery.md) and
+generation cannot re-bind under the same key). A retired binder still
+rotates the bindings it holds — a binding lives in the tree it was made
+in, so that is the only place it can be rotated — and the old binding
+keeps proving, and can still be released, where it lives. What keeps a
+retired-binder rotation honest is that `require_unbound` leaves a mark:
+every bind made in a successor writes its nullifier into the set of every
+binder below as the chain walk passes through, so a retired binder knows
+from its own set which wallet-and-key pairs are taken above it. Both are
+detailed in [holder-key-recovery.md](holder-key-recovery.md) and
 [capacity-and-succession.md](capacity-and-succession.md).
 
 **Still true:** `walletHash` must remain a keyed HMAC, not a plain hash. The
 nullifier no longer depends on that, but the ban-list check's leaves do.
+
+### One wallet, one binding
+
+The phrase is used loosely in this repository; here is exactly what it
+means.
+
+**What the chain enforces.** The nullifier is
+`hash(walletHash, hash(holder secret))`, and `require_unbound` checks it
+across the whole binder chain. So the chain enforces **one binding per
+wallet per holder key, across every generation**. The same wallet under a
+different holder key, with a fresh clearance, is accepted — the
+second-generation test shows it. It is not one binding per wallet, and the
+contract header says so.
+
+**Why a wallet-only nullifier was considered and rejected.** Enforcing one
+binding per wallet outright needs a nullifier made from the wallet alone.
+That value would appear on chain at every bind, rotation and re-bind of
+the wallet, so every event in a wallet's history would be linkable by
+anyone reading the ledger, and the only secret standing between an
+observer and the wallet behind it would be the operator's `wallet-hash.key`.
+Today a holder secret is also in the hash, so a leak of `wallet-hash.key`
+reveals nothing about which wallets are bound. Shielded addresses do not
+rescue the wallet-only design: a user can make as many as they like, so
+per-wallet uniqueness on chain would stop nobody who wanted a second policy
+while costing everybody's privacy. The design refuses that trade.
+
+**Whose job per-wallet uniqueness is.** The issuer's, at onboarding. The
+issuer sees the wallet in the clear when it checks control of it and
+records the binding, so a second policy on a wallet it already insures is
+a duplicate-customer check in its own records — the same check any insurer
+runs today — not something the chain can or should do for it.
+
+**What to do when a device goes wrong.**
+
+| Situation | Answer |
+|---|---|
+| Device stolen | **Rotate.** Never re-issue and bind fresh: only rotation retires the key the thief holds, and until it is retired the thief can prove the old binding. Leave the old nullifier in place after the rotation: it is what stops the thief, whose wallet-control attestation is still good for 30 days, from binding the wallet again under the old key. |
+| Device lost, recovery secret intact | **Rotate**, as above. |
+| Device lost, recovery secret also lost | The old binding is inert — nobody holds a key that can prove or move it. Re-issuing the credentials to a new key and binding fresh is acceptable. The issuer should note in its records that the wallet already carries an inert binding, so the duplicate shows up as one it created knowingly. |
 
 ### Revocation: what can now be withdrawn
 

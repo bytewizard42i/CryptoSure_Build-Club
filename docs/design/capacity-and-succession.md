@@ -50,27 +50,62 @@ the whole chain. Without the gate a holder could bind one wallet in the
 successor first and then bind the same wallet, same key, in a still-open
 predecessor: a successor checks its predecessors, but a predecessor never
 checks its successors. (The binder's own internal uniqueness check does
-not assert retired — a retired binder must keep rotating what it holds.)
+not assert retired, so a retired binder can still rotate what it holds —
+see below.)
 
 What this means, mechanically:
 
 - **Nothing is copied.** Every binding already in this tree stays provable
-  here (`prove_binding`, `rotate_binding`, `release_binding` all still
-  work on a retired binder). Claims against old policies keep working
-  where the binding lives.
+  here (`prove_binding` and `release_binding` still work on a retired
+  binder). Claims against old policies keep working where the binding
+  lives.
+- **Rotations stay where the binding lives.** `rotate_binding` has no
+  retired check: a holder's binding is a leaf in the tree it was made in,
+  so that tree is the only place it can be rotated, retired or not. A
+  successor cannot rotate a binding it does not hold.
+- **Every bind in a successor leaves a mark below.** A rotation is a new
+  binding under a new key, and its uniqueness check looks only at its own
+  binder and its predecessors — never at a successor. On its own that
+  would let a wallet bound in the successor under key K be rotated onto K
+  in the retired binder as well (found in the second mentor review). The
+  cure is in `require_unbound`: when a successor asks a predecessor "is
+  this nullifier free?", the predecessor answers *and inserts the
+  nullifier into its own `bindingNullifiers` set*. The chain walk passes
+  through the same exported circuit at every level, so every binder below
+  the one taking the bind gets the mark. Any binder can then answer "is
+  this wallet-and-key taken, anywhere in the chain?" from its own set,
+  and the attack is refused in both orders with "This wallet is already
+  bound to a policy": a gen1 binding cannot rotate onto a key that bound
+  the same wallet in gen2, and a key rotated onto in retired gen1 cannot
+  then bind the same wallet in gen2.
+- **Anyone may call `require_unbound`.** The mark cannot be forged for a
+  real holder — a nullifier needs the holder's secret binding key — so
+  the worst a stranger can do is pay fees to add junk entries to the set.
 - **Uniqueness survives the move.** `require_unbound` on the successor
   checks its own set *and* walks the predecessor chain to the bottom, so
-  a wallet bound in generation 1 cannot be re-bound in generation 2 or 3
-  (tested across three generations). An admin release in an earlier
-  generation frees the wallet everywhere downstream.
+  a wallet bound in generation 1 cannot be re-bound under the same key in
+  generation 2 or 3 (tested across three generations). The nullifier is
+  made from the wallet AND the holder key, so this is one binding per
+  wallet per key, not per wallet — see `protocol.md`, "One wallet, one
+  binding".
+- **Releasing across generations is done in every binder.** Because a
+  bind made in a successor leaves its nullifier in every binder below,
+  releasing it only where the binding lives is not enough: the
+  successor's next bind for that wallet-and-key walks down and meets the
+  mark. The admin calls `release_binding` in EVERY binder of the chain.
+  The `binding` argument is only meaningful in the binder that holds the
+  binding; elsewhere pass the same value — it marks nothing that proves.
 - **What a rotation publishes** (old and new commitments, new nullifier,
   cover class) makes a rotation chain publicly linkable — see the contract
   header and `holder-key-recovery.md`.
 
 *Tested:* the full sequence above, including that a retired binder still
-proves, rotates and releases, and the gate itself — successor closed while
-the predecessor is open, open after `retire`, and the cross-generation
-double-bind attack refused (tests/binder-rotation-and-succession.test.mjs).
+proves, releases and rotates; the gate itself — successor closed while
+the predecessor is open, open after `retire`; the cross-generation
+double-bind attack refused; and the mark — "the retired-rotation attack
+is closed", "the attack in the other order is closed too", and "three
+generations: a bind in gen3 leaves its mark in gen2 AND gen1"
+(tests/binder-rotation-and-succession.test.mjs).
 
 ## Check contracts: replace the check, re-point the slot
 
@@ -117,12 +152,19 @@ resumed straight into the insert. `npm run succeed-binder` ran the whole
 handover live: the second PolicyBinder deploy fit the block limit, proofs
 against the retired binder kept working, a re-bind of an already-bound
 wallet was refused through the cross-contract check, and rotations on the
-retired binder still work. *Exercised on Preview (1 Dec 2026):* the same
+retired binder still worked (and still do: the second mentor review
+changed what `require_unbound` records, not whether a retired binder
+rotates).
+*Exercised on Preview (1 Dec 2026):* the same
 exercise and the full succession ran on the live network — the verifier
 key was removed and reinserted signed with the external key (circuit dead
 for 3 blocks in between), the first binder was retired naming the
-successor, proofs and a rotation on the retired binder still pass, a
-re-bind was refused through the cross-contract check, and a fresh holder
-bound into the successor. Preview now has two PolicyBinders; the successor
+successor, proofs and a rotation on the retired binder still passed (as they do
+under the current contract — see above), a re-bind was refused through
+the cross-contract check, and a fresh holder bound into the successor.
+Preview now has two PolicyBinders; the successor
 `ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279` is the
-active one.
+active one. The mark mechanism changed only the `require_unbound` and
+`rotate_binding` verifier keys (total verifier-key size 20,442 bytes,
+ledger shape unchanged), so the live Preview binders are brought up to
+date by a maintenance-key verifier-key swap, not a new deployment.

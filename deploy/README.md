@@ -56,7 +56,7 @@ It has its own `package.json` so the repository root stays dependency-light.
    Later: `docker stop cryptosure-proof-server` to stop it, `docker start cryptosure-proof-server` to start it again, `docker logs cryptosure-proof-server` to read its log.
    (Proof server 9.x takes no `--network` argument; older versions did.)
 
-Settings are listed in [`.env.example`](.env.example). Copy it to `.env` (git-ignored) if you need any; the npm scripts load `.env` when it exists. On a public network the two required settings are `CRYPTOSURE_DEPLOYER_SEED_FILE` and `CRYPTOSURE_ROLE_KEYS_FOLDER`.
+Settings are listed in [`.env.example`](.env.example). Copy it to `.env` (git-ignored) if you need any; the npm scripts load `.env` when it exists. On a public network four settings are required, all paths outside the repository: `CRYPTOSURE_DEPLOYER_SEED_FILE` and `CRYPTOSURE_ROLE_KEYS_FOLDER` for every script, `CRYPTOSURE_MAINTENANCE_KEY_FILE` for deploys, and `CRYPTOSURE_HOLDER_KITS_FOLDER` for the holder flows (`clearance --bind-policy`, `rotate-holder-key`).
 
 ## The steps
 
@@ -164,12 +164,12 @@ After each successful deploy the scripts remove the SDK's copy from the private-
 
 ## Retiring a binder and deploying its successor
 
-A PolicyBinder's tree holds 65,536 inserts for its whole life (binds plus rotations; nothing is ever freed). `npm run succeed-binder` runs the enforced handover: deploy the successor, wire it (registry, cover classes, `set_predecessor`), then `retire` the old binder naming it — one-way. Until the retire lands the successor refuses every bind (the not-retired gate in the contract). Afterwards new bindings go to the successor while everything already bound still proves, rotates and releases in the retired binder — nothing is copied. The deployment record keeps every generation: `contracts.PolicyBinder` is always the ACTIVE one, `retiredBinders` the rest, oldest first. The script is resumable like `deploy` and refuses a second pending succession.
+A PolicyBinder's tree holds 65,536 inserts for its whole life (binds plus rotations; nothing is ever freed). `npm run succeed-binder` runs the enforced handover: deploy the successor, wire it (registry, cover classes, `set_predecessor`), then `retire` the old binder naming it — one-way. Until the retire lands the successor refuses every bind (the not-retired gate in the contract). Afterwards new bindings go to the successor, while everything already bound still proves, rotates and releases in the retired binder — nothing is copied, and a binding can only be rotated in the tree it was made in. What keeps that safe is that every bind made in a successor passes through the predecessor's `require_unbound`, which records the nullifier in the predecessor's own set (and, through the chain walk, in every binder below), so any binder can tell from its own set whether a wallet-and-key is taken anywhere in the chain. One consequence for the admin: releasing a binding made in a successor must be done with `release_binding` in EVERY binder of the chain, or the mark left below keeps that wallet-and-key from binding again (the `binding` argument only means something where the binding lives; elsewhere pass the same value). The deployment record keeps every generation: `contracts.PolicyBinder` is always the ACTIVE one, `retiredBinders` the rest, oldest first. The script is resumable like `deploy` and refuses a second pending succession.
 
 Two companion scripts know which binder a binding lives in, because the holder kit records it (`binderAddress`, written at bind time):
 
 - `npm run prove-binding -- --subject <id>` — proves the kit's binding against its own binder (active or retired); for a kit that predates the field, `--binder <address>` repairs it after a successful proof.
-- `npm run rotate-holder-key` — rotates inside the kit's binder, retired or not.
+- `npm run rotate-holder-key` — rotates in the binder the kit's binding lives in, retired or not; that is the only tree that holds it.
 
 ## Holder kits
 
@@ -202,14 +202,14 @@ Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after t
 | "standard" clearance, `grant_clearance` (calls 5 contracts) | **confirmed** | confirmed | six contracts in one transaction |
 | `bind_policy` + `prove_binding` | **confirmed** | confirmed | cross-contract |
 | Maintenance key exercise (remove + reinsert one verifier key) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | wrong key refused by the node (`1010: Custom error: 135`); Preview circuit dead blocks 359889-359892; byte-equal after insert; kill-resume confirmed on local |
-| Binder succession (`succeed-binder`) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | second PolicyBinder fit the block limit on both networks; proofs/rotations on the retired binder keep working; re-bind refused cross-contract |
+| Binder succession (`succeed-binder`) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | second PolicyBinder fit the block limit on both networks; proofs and rotations on the retired binder keep working; re-bind refused cross-contract |
 | Preprod (Blockfrost) | **UNTESTED** | | URL shapes are from a brief, WebSocket URLs are a guess |
 | Headless wallet signing + verification | 15 tests pass | | offline |
 | Browser wallet signing adapter | **UNTESTED-IN-BROWSER** | | 5 tests against a fake wallet only |
 
 The local chain was erased afterwards, so its addresses and transaction ids no longer exist anywhere.
 
-**The Preview column mixes two deployments.** Rows confirmed in Nov 2026 ran on the demo-key deployment, which is RETIRED: anyone can act as admin/operator on those contracts, and its record is kept for history in [deployments/archive/](deployments/archive/README.md). On **1 Dec 2026** the whole flow ran again on Preview with the keys outside the repository: all eight contracts deployed and wired (the 10-circuit PolicyBinder fit the block limit), one clearance + `bind_policy` + `prove_binding` ran end to end for bonnie-lachance, and `rotate_binding` plus a post-rotation `prove_binding` confirmed the holder-key rotation on-chain. Later the same day the maintenance key was exercised for real (one verifier key removed and reinserted, signed with the external key) and the first binder was **retired in favour of a successor**: Preview now has two PolicyBinders, of which `ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279` is the ACTIVE one — new bindings go there, while everything bound in the retired one still proves and rotates. The record, including the succession and the exercise, is [deployments/preview.json](deployments/preview.json).
+**The Preview column mixes two deployments.** Rows confirmed in Nov 2026 ran on the demo-key deployment, which is RETIRED: anyone can act as admin/operator on those contracts, and its record is kept for history in [deployments/archive/](deployments/archive/README.md). On **1 Dec 2026** the whole flow ran again on Preview with the keys outside the repository: all eight contracts deployed and wired (the 10-circuit PolicyBinder fit the block limit), one clearance + `bind_policy` + `prove_binding` ran end to end for bonnie-lachance, and `rotate_binding` plus a post-rotation `prove_binding` confirmed the holder-key rotation on-chain. Later the same day the maintenance key was exercised for real (one verifier key removed and reinserted, signed with the external key) and the first binder was **retired in favour of a successor**: Preview now has two PolicyBinders, of which `ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279` is the ACTIVE one — new bindings go there, while everything bound in the retired one still proves and rotates where it lives. The later change that makes `require_unbound` leave a mark touched only the `require_unbound` and `rotate_binding` verifier keys (total verifier-key size 20,442 bytes and ledger shape unchanged), so the live binders are updated by a maintenance-key verifier-key swap, not a new deployment. The record, including the succession and the exercise, is [deployments/preview.json](deployments/preview.json).
 
 ## Versions
 
@@ -268,9 +268,10 @@ Neither is wired into the clearance flow yet: the mock wallet-control provider s
 | `src/maintenance-key.mjs` | Reads the contract maintenance authority key from outside the repo; same refusal rules as role keys |
 | `src/generate-maintenance-key.mjs` | `npm run generate-maintenance-key -- --file <path>`: mints the maintenance key file |
 | `src/holder-kit.mjs` | Per-holder `<subjectId>.holder-kit.json`: real holder + recovery secrets and the binding data needed to prove/rotate |
-| `src/rotate-holder-key.mjs` | `npm run rotate-holder-key -- --subject <id>`: on-chain holder key rotation against the kit's binder (active or retired) |
+| `src/rotate-holder-key.mjs` | `npm run rotate-holder-key -- --subject <id>`: on-chain holder key rotation in the binder the kit's binding lives in, retired or not |
 | `src/prove-binding.mjs` | `npm run prove-binding -- --subject <id>`: proves the kit's binding against the binder it lives in |
 | `src/exercise-maintenance-key.mjs` | `npm run exercise-maintenance-key`: removes and reinserts one verifier key, signed with the external key |
+| `src/upgrade-verifier-keys.mjs` | `npm run upgrade-verifier-keys -- --contract PolicyBinder [--dry-run]`: compares every on-chain verifier key with `build/` and, for each that differs, removes the old key and inserts the new one (signed with the external key); covers every binder generation; records old/new key hashes and the build commit under `verifierKeyUpgrades` |
 | `src/maintenance-exercise.mjs` | The pure helpers of the exercise (key loading, chain authority decoding), unit-tested |
 | `src/succeed-binder.mjs` | `npm run succeed-binder`: retires the active binder and seats its successor, resumably |
 | `src/deployment-record.mjs` | Reads and writes `deployments/<network>.json` |

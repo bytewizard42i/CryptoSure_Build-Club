@@ -44,6 +44,8 @@ import { createCircuitCallTxInterface, deployContract } from '@midnight-ntwrk/mi
 // The SAME error class the protocol code catches, so `instanceof` works there.
 // (Importing this file also loads the repository root's copy of the Compact
 // runtime; that copy is not used for anything here.)
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { ContractRejectedError } from '../../protocol/local-chain.mjs';
 import { loadCompiledContract } from './compiled-contracts.mjs';
 
@@ -86,6 +88,53 @@ function deepErrorText(error) {
 
 /** The block-limit refusal, identifiable at a call site (its cause is the node's error). */
 export class BlockLimitRejectionError extends Error {}
+
+// A marker written beside the private-state database for the span between
+// "deploy sent with the maintenance key" and "stored copy removed". If a
+// run finds it, a previous run died inside that span and the key MAY be in
+// the database against an address nobody recorded (second mentor review,
+// 5d). The store cannot list its keys, so the only safe answer is to drop
+// the whole database: it holds nothing that is needed between runs — caller
+// state is removed after every call and the key file is the only key copy.
+const MAINTENANCE_KEY_IN_FLIGHT_FILE = 'maintenance-key-in-flight.json';
+
+function refuseIfMaintenanceKeyInFlight(databaseFolder) {
+  const marker = path.join(databaseFolder, MAINTENANCE_KEY_IN_FLIGHT_FILE);
+  if (!existsSync(marker)) return;
+  const { contractName, startedAt } = JSON.parse(readFileSync(marker, 'utf8'));
+  throw new Error(
+    `A previous deploy of ${contractName} (started ${startedAt}) was interrupted after the maintenance key may have been ` +
+    `stored in the private-state database, and before the stored copy was removed.\n` +
+    `Next step: delete the database folder ${path.join(databaseFolder, 'midnight-level-db')} and the marker ${marker}, ` +
+    `then run again. Nothing needed between runs lives in that database; the maintenance key file is the only copy that matters.`
+  );
+}
+
+// Remove the SDK's stored copy of the maintenance key and confirm it is gone.
+async function removeMaintenanceKeyCopy(privateStateProvider, contractAddress, contractName) {
+  await privateStateProvider.removeSigningKey(contractAddress);
+  const stillStored = await privateStateProvider.getSigningKey(contractAddress);
+  if (stillStored !== null && stillStored !== undefined) {
+    throw new Error(
+      `The maintenance key for ${contractName} could not be removed from the private-state database.\n` +
+      'Next step: check the store under deploy/.local-state; the on-disk copy must not remain.'
+    );
+  }
+}
+
+// Remove the caller's private state after a call and confirm it is gone.
+// Called from `finally`. If this throws while the call itself also failed,
+// this error wins — a secret left on disk matters more than a refused call.
+async function forgetCallerState(callerStates, callLabel) {
+  await callerStates.remove(CALLER_PRIVATE_STATE_ID);
+  const stillStored = await callerStates.get(CALLER_PRIVATE_STATE_ID);
+  if (stillStored !== null && stillStored !== undefined) {
+    throw new Error(
+      `The caller's private state for ${callLabel} could not be removed from the private-state database.\n` +
+      'Next step: check the store under deploy/.local-state; a role key or recovery secret must not remain there.'
+    );
+  }
+}
 
 /**
  * Run `operation` exactly ONCE. If it fails with the "exhaust the block
@@ -191,33 +240,40 @@ export class NetworkChain {
   async deploy(contractName, maintenanceSigningKey, ...constructorArguments) {
     const loaded = await loadCompiledContract(contractName);
     const providers = this.#providerFactory.forContract(loaded);
-    const deployed = await withBlockLimitDiagnosis(`deploy ${contractName}`, () => deployContract(providers, {
-      compiledContract: loaded.compiledContract,
-      // The constructor reads no witnesses; an empty private state is stored
-      // so later calls have a slot to overwrite.
-      privateStateId: CALLER_PRIVATE_STATE_ID,
-      initialPrivateState: {},
-      args: constructorArguments,
-      // undefined is safe here: the SDK samples a key when none is given.
-      signingKey: maintenanceSigningKey
-    }));
+    const inFlightMarker = path.join(this.#providerFactory.databaseFolder, MAINTENANCE_KEY_IN_FLIGHT_FILE);
+    if (maintenanceSigningKey !== undefined) {
+      // The SDK will store the key against the new address (submitLedger9DeployTx
+      // always does), and the address is only known once the deploy returns.
+      // If this process died in between, the key would be stranded in the
+      // database against a contract with no record. The marker makes the
+      // next run notice (refuseIfMaintenanceKeyInFlight).
+      refuseIfMaintenanceKeyInFlight(this.#providerFactory.databaseFolder);
+      writeFileSync(inFlightMarker, JSON.stringify({ contractName, startedAt: new Date().toISOString() }));
+    }
+    let deployed;
+    try {
+      deployed = await withBlockLimitDiagnosis(`deploy ${contractName}`, () => deployContract(providers, {
+        compiledContract: loaded.compiledContract,
+        // The constructor reads no witnesses; an empty private state is stored
+        // so later calls have a slot to overwrite.
+        privateStateId: CALLER_PRIVATE_STATE_ID,
+        initialPrivateState: {},
+        args: constructorArguments,
+        // undefined is safe here: the SDK samples a key when none is given.
+        signingKey: maintenanceSigningKey
+      }));
+    } finally {
+      // Whether the deploy landed or threw, no copy of the maintenance key may
+      // stay in the database. On success the address is known and its slot is
+      // removed directly; on failure (or a crash) the sweep below finds it.
+      if (maintenanceSigningKey !== undefined && deployed !== undefined) {
+        await removeMaintenanceKeyCopy(providers.privateStateProvider, deployed.deployTxData.public.contractAddress, contractName);
+        rmSync(inFlightMarker, { force: true });
+      }
+    }
     const { contractAddress, txId, blockHeight, status } = deployed.deployTxData.public;
     if (status !== 'SucceedEntirely') {
       throw new Error(`Deploying ${contractName} was included in block ${blockHeight} but did NOT succeed (status "${status}", tx ${txId}).`);
-    }
-    if (maintenanceSigningKey !== undefined) {
-      // The SDK stored the key against the new address (submitLedger9DeployTx
-      // always does). Take it straight back out: the file outside the
-      // repository stays the only copy. Calls never read this slot — only
-      // the maintenance interfaces do — so nothing else is affected.
-      await providers.privateStateProvider.removeSigningKey(contractAddress);
-      const stillStored = await providers.privateStateProvider.getSigningKey(contractAddress);
-      if (stillStored !== null && stillStored !== undefined) {
-        throw new Error(
-          `The maintenance key for ${contractName} could not be removed from the private-state database.\n` +
-          'Next step: check the store under deploy/.local-state; the on-disk copy must not remain.'
-        );
-      }
     }
     this.#deployed.set(contractAddress, { name: contractName, loaded, ledger: null });
     await this.refreshPublicLedger(contractAddress);
@@ -273,10 +329,17 @@ export class NetworkChain {
     const entry = this.#entry(address);
     const providers = this.#providersFor(entry);
 
-    await providers.privateStateProvider.forContract(address).set(CALLER_PRIVATE_STATE_ID, actorPrivateState);
     const callTransaction = createCircuitCallTxInterface(providers, entry.loaded.compiledContract, address, CALLER_PRIVATE_STATE_ID)[circuitName];
     if (callTransaction === undefined) throw new TypeError(`${entry.name} has no circuit named "${circuitName}".`);
 
+    // The SDK reads the caller's private state from the private-state
+    // database, so it has to be written there for the call — and that state
+    // is a SECRET: the admin's or operator's role key, or during a rotation
+    // the holder's recovery secret. It must not outlive the call. The slot
+    // is removed in `finally`, whatever the call did, and the removal is
+    // checked (second mentor review, finding 1).
+    const callerStates = providers.privateStateProvider.forContract(address);
+    await callerStates.set(CALLER_PRIVATE_STATE_ID, actorPrivateState);
     let finalized;
     try {
       finalized = await withBlockLimitDiagnosis(`${entry.name}.${circuitName}`, () => callTransaction(...circuitArguments));
@@ -289,6 +352,8 @@ export class NetworkChain {
       // Anything else (no DUST, proof server down, node refused) is NOT the
       // contract saying no. Say which call it was and keep the cause.
       throw new Error(`${entry.name}.${circuitName} could not be sent: ${error.message}`, { cause: error });
+    } finally {
+      await forgetCallerState(callerStates, `${entry.name}.${circuitName}`);
     }
 
     // The indexer reports how the chain judged the transaction. Anything

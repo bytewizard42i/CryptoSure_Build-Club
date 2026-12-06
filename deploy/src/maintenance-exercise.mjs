@@ -8,6 +8,7 @@
 // secret ever passes through here.
 // ============================================================================
 
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ContractState } from '@midnight-ntwrk/compact-runtime';
@@ -79,4 +80,17 @@ export function verifierKeyOnChain(contractState, circuitId) {
   const key = operation.verifierKey;
   if (key === undefined || key === null || key.length === 0) return { present: false, bytes: null };
   return { present: true, bytes: new Uint8Array(key) };
+}
+
+export const sha256Hex = (bytes) => createHash('sha256').update(Buffer.from(bytes)).digest('hex');
+
+/** Which circuits differ between the chain and build/, with both hashes. */
+export function planUpgrade(chainState, contractName, circuitIds) {
+  return circuitIds.flatMap((circuitId) => {
+    const buildBytes = loadVerifierKeyBytes(contractName, circuitId);
+    const onChain = verifierKeyOnChain(chainState, circuitId);
+    const oldHash = onChain.present ? sha256Hex(onChain.bytes) : null;
+    const newHash = sha256Hex(buildBytes);
+    return oldHash === newHash ? [] : [{ circuitId, oldHash, newHash, buildBytes, presentOnChain: onChain.present }];
+  });
 }

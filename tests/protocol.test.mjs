@@ -226,6 +226,14 @@ describe('binding a policy', () => {
     assert.deepEqual(outcome.steps.map((step) => step.step), ['acknowledge-agreement', 'bind-policy', 'prove-binding']);
     assert.equal(outcome.receipt.totalBindingsOnLedger, 1);
     assert.equal(outcome.holderRecord.policyDocument.acknowledgment.statement, buildAcknowledgmentStatement({ coverClass: 'cover-enhanced', policyTerms: TERMS, wallet: holder.wallet }));
+    // The holder's record carries the device's private state; the
+    // insurer's record carries none of it — only the public values, and
+    // the two agree on what was bound.
+    assert.ok(outcome.holderRecord.bindingState.secretKey instanceof Uint8Array);
+    assert.deepEqual(Object.keys(outcome.insurerRecord).sort(), ['bindingCommitment', 'bindingNullifier', 'coverClass', 'holderPk', 'policyRef', 'recoveryPk']);
+    assert.deepEqual(outcome.insurerRecord.bindingCommitment, outcome.holderRecord.bindingCommitment);
+    assert.deepEqual(outcome.insurerRecord.bindingNullifier, outcome.holderRecord.bindingNullifier);
+    assert.equal(JSON.stringify(outcome.insurerRecord).includes('secretKey'), false);
   });
 
   test('declining to sign stops before anything reaches a contract', async () => {

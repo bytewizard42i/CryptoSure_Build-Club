@@ -35,7 +35,7 @@
 // ============================================================================
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { REPOSITORY_ROOT } from './config.mjs';
 import { CHECK_NAMES } from '../../protocol/program.mjs';
@@ -233,20 +233,47 @@ export function generateRoleKeyFiles(folderPath) {
   return written;
 }
 
+// The domain-separation prefix for the wallet-hash key fingerprint. Hashing
+// the key under a label of its own means the fingerprint can never collide
+// with, or be mistaken for, any other hash of the same bytes.
+const WALLET_HASH_KEY_FINGERPRINT_LABEL = 'cryptosure-wallet-hash-key-fingerprint';
+
+/**
+ * A PUBLIC fingerprint of the wallet-hash key: hex of
+ * sha256(label || key). The key itself is a random 32-byte secret, so the
+ * fingerprint reveals nothing usable about it, yet two different keys give
+ * two different fingerprints — enough to tell "the same key as at deploy
+ * time" from "some other key" without ever recording the key.
+ *
+ * WHY THIS IS NEEDED: the admin and operator keys leave a PUBLIC trace on
+ * chain (their derived role keys), so a wrong key is caught by comparing
+ * those. The wallet-hash key leaves no trace at all — it is only ever
+ * hashed together with a wallet inside a witness. Running with a different
+ * wallet-hash key would quietly make every holder's walletHash differ from
+ * the one bound on chain, so nothing would prove and nobody would know why.
+ *
+ * @param {Uint8Array} walletHashKey
+ * @returns {string} 64 hex characters
+ */
+export function walletHashKeyFingerprint(walletHashKey) {
+  return createHash('sha256').update(WALLET_HASH_KEY_FINGERPRINT_LABEL, 'utf8').update(walletHashKey).digest('hex');
+}
+
 /**
  * The PUBLIC face of a set of role keys, as stored in a deployment record.
- * Only the derived role keys (what the contracts store) are recorded —
- * never a secret key, and never anything derived from wallet-hash.key.
+ * Only the derived role keys (what the contracts store) and a one-way
+ * fingerprint of the wallet-hash key are recorded — never a secret key.
  *
  * @param {object} roleKeys  from readRoleKeysFromFolder / createDemoRoleKeys
  * @param {(actor: object) => Uint8Array} roleKeyOf  the contract's derive_role_key
- * @returns {{source: string, admin: string, operators: {[checkName: string]: string}}}
+ * @returns {{source: string, admin: string, operators: {[checkName: string]: string}, walletHashKeyFingerprint: string}}
  */
 export function publicRoleKeysForRecord(roleKeys, roleKeyOf) {
   return {
     source: roleKeys.source,
     admin: bytesToHex(roleKeyOf(roleKeys.admin)),
-    operators: Object.fromEntries(CHECK_NAMES.map((checkName) => [checkName, bytesToHex(roleKeyOf(roleKeys.operators[checkName]))]))
+    operators: Object.fromEntries(CHECK_NAMES.map((checkName) => [checkName, bytesToHex(roleKeyOf(roleKeys.operators[checkName]))])),
+    walletHashKeyFingerprint: walletHashKeyFingerprint(roleKeys.walletHashKey)
   };
 }
 
@@ -278,10 +305,19 @@ export function assertRecordMatchesRoleKeys(record, roleKeys, roleKeyOf) {
   for (const checkName of CHECK_NAMES) {
     if (recorded.operators?.[checkName] !== expected.operators[checkName]) differences.push(`the operator key for "${checkName}"`);
   }
+  // The wallet-hash key: compared by fingerprint (see walletHashKeyFingerprint).
+  // Records written before the fingerprint existed have no field; they are
+  // still valid, so warn once and carry on — the next deploy run that
+  // creates a record will include it.
+  if (recorded.walletHashKeyFingerprint === undefined) {
+    console.warn(`Warning: the deployment record for "${record.network}" has no walletHashKeyFingerprint, so the wallet-hash key cannot be checked against it; a redeploy will record one.`);
+  } else if (recorded.walletHashKeyFingerprint !== expected.walletHashKeyFingerprint) {
+    differences.push('the wallet-hash key (fingerprint)');
+  }
   if (differences.length > 0) {
     throw new Error(
       `The deployment record for "${record.network}" was made with different role keys: ${differences.join('; ')}. ` +
-      'The role keys a contract stores are fixed at deploy time, so resuming with other keys can only fail.\n' +
+      'The role keys a contract stores are fixed at deploy time, and every walletHash bound on chain was made with the deploy-time wallet-hash key, so resuming with other keys can only fail.\n' +
       `Next step: set ${ROLE_KEYS_FOLDER_ENV} to the folder used for that deployment, or move the record to deploy/deployments/archive/.`
     );
   }

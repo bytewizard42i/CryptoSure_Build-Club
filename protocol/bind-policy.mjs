@@ -36,7 +36,14 @@ import { bytesToHex, derivePolicyRef, padTo32Bytes, random32Bytes } from './enco
  * @param {{coverClass: string, policyTerms: object, walletSigner: {sign(text): Promise<string>}|null}} request
  *        walletSigner null means the holder declined to sign.
  * @returns {Promise<{bound: boolean, stoppedAt: string|null, steps: object[], receipt?: object,
- *                    holderRecord?: object}>}
+ *                    holderRecord?: object, insurerRecord?: object}>}
+ *        holderRecord  is for the HOLDER ONLY: it carries the device's
+ *                      private state (secret key, wallet hash, salt), so
+ *                      it must never be sent to anyone else.
+ *        insurerRecord is what the INSURER keeps: only public values (the
+ *                      commitment and nullifier as they appear on chain,
+ *                      the two public keys, the policy reference and cover
+ *                      class). No secret key, no salt, no wallet hash.
  */
 export async function bindPolicy(program, providers, holder, { coverClass, policyTerms, walletSigner, binderAddress }) {
   if (!(coverClass in program.config.coverClasses) || coverClass.startsWith('_')) throw new TypeError(`There is no cover class "${coverClass}".`);
@@ -100,9 +107,11 @@ export async function bindPolicy(program, providers, holder, { coverClass, polic
       bindingProven: proven.result,
       totalBindingsOnLedger: Number(program.chain.publicLedger(binder).bindingCount)
     },
-    // Kept by the HOLDER (and the insurer). Never on-chain. Everything a
-    // later prove_binding or rotate_binding needs is here: the commitment,
-    // the nullifier, the salt, the two public keys and the wallet hash.
+    // Kept by the HOLDER ONLY. Never on-chain, never shared: bindingState
+    // is the device's private state (secret key, wallet hash, salt).
+    // Everything a later prove_binding or rotate_binding needs is here: the
+    // commitment, the nullifier, the salt, the two public keys and the
+    // wallet hash.
     holderRecord: {
       policyDocument,
       policyRef,
@@ -112,6 +121,20 @@ export async function bindPolicy(program, providers, holder, { coverClass, polic
       holderPk: holder.holderPublicKey,
       recoveryPk: holder.recoveryPk,
       walletHash: holder.privateState.walletHash,
+      coverClass
+    },
+    // Kept by the INSURER. Only values that are public, or that the
+    // insurer needs to act on the binding later: the commitment and
+    // nullifier (what the admin quotes to release_binding), the holder's
+    // two public keys, the policy reference and the cover class. Nothing
+    // here lets anyone prove or rotate the binding. The insurer already
+    // holds the policy document, so it is not repeated.
+    insurerRecord: {
+      policyRef,
+      bindingCommitment,
+      bindingNullifier,
+      holderPk: holder.holderPublicKey,
+      recoveryPk: holder.recoveryPk,
       coverClass
     }
   };

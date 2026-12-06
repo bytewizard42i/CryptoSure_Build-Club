@@ -128,6 +128,8 @@ export async function createProviderFactory({ wallet, network, proofServerUrl, s
 
   return {
     shared,
+    /** The folder of this network's private-state database (see network-chain.mjs, deploy()). */
+    databaseFolder,
 
     /** Providers for calls TO one contract: the shared set plus that contract's own keys. */
     forContract(loadedContract) {

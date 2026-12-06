@@ -70,7 +70,7 @@ from `build/<Contract>/keys/*.verifier` ourselves:
 | EducationCheck | 8 | 16,200 |
 | WalletControlCheck | 8 | 16,200 |
 | ClearanceRegistry | 6 | 12,726 |
-| PolicyBinder | 6 | 12,726 |
+| PolicyBinder | 10 | 20,442 |
 | PairReceipt | 5 | 9,837 |
 
 RegionCheck was only one key ahead of BanListCheck, but it also carried a
@@ -109,10 +109,13 @@ allow-list pair was left alone: its two halves take different argument
 types (a region code vs a tree index), so merging them would make a worse
 API for no need.
 
-Result: every contract is at most 10 circuits (RegionCheck), most are 8
-or fewer, and all sit comfortably under the ceiling. All 112 protocol
-tests pass unchanged in what they assert; only the circuit names at the
-call sites changed.
+Result: every contract is at most 10 circuits (RegionCheck, and
+PolicyBinder since `rotate_binding`, `require_unbound`, `set_predecessor`
+and `retire` were added — same verifier-key size as RegionCheck, and it
+fit the block limit on Preview), most are 8 or fewer, and all sit
+comfortably under the ceiling. The protocol tests (about 130 today) pass
+unchanged in what they assert; only the circuit names at the call sites
+changed.
 
 ## If a contract ever outgrows this anyway
 

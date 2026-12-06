@@ -98,6 +98,7 @@ async function rotateOn(program, binder, kit) {
 }
 
 const STRANGER = { secretKey: random32Bytes() };
+const walletW_hash = (bound) => bound.holder.privateState.walletHash;
 
 describe('rotate_binding: moving a binding to a new holder key', () => {
   test('after a correct rotation the new key proves and the old key is released', async () => {
@@ -207,6 +208,22 @@ describe('rotate_binding: moving a binding to a new holder key', () => {
     const bound = await clearedAndBoundHolder({ program });
     await refuses(rotateOn(program, bound.binder, kitFor(bound, { newSecretKey: bound.holder.privateState.secretKey })), /same as the old one/);
   });
+
+  test('re-using the recovery secret just spent as the NEXT recovery secret is refused', async () => {
+    const program = await freshProgram();
+    const bound = await clearedAndBoundHolder({ program });
+    // The recovery secret is revealed to the prover the moment it is used
+    // (it opens the old commitment). Sealing the SAME secret into the new
+    // binding would let anyone who watched that rotation rotate again, so
+    // the contract insists the next recovery key differs.
+    await refuses(
+      rotateOn(program, bound.binder, kitFor(bound, { nextRecoverySecret: bound.holder.recoverySecret })),
+      /same as the one just used/
+    );
+    // The binding is untouched: the old key still proves it.
+    const state = { secretKey: bound.holder.privateState.secretKey, walletHash: bound.holder.privateState.walletHash, bindingSalt: bound.bindingSalt, recoveryPk: bound.holder.recoveryPk };
+    assert.equal((await prove(program, bound.binder, state, bound.coverClassBytes, bound.policyRef)).result, true);
+  });
 });
 
 describe('succession: retiring a binder and chaining the next one', () => {
@@ -229,11 +246,96 @@ describe('succession: retiring a binder and chaining the next one', () => {
       /retired/
     );
 
-    // What is already bound still proves, and can still be rotated.
+    // What is already bound still proves, and can still be rotated: a
+    // holder's binding lives in the tree it was made in, so this is the
+    // only place it can be moved. (What keeps that safe across generations
+    // is the attack test below.)
     const oldState = { secretKey: bound.holder.privateState.secretKey, walletHash: bound.holder.privateState.walletHash, bindingSalt: bound.bindingSalt, recoveryPk: bound.holder.recoveryPk };
     assert.equal((await prove(program, binder, oldState, bound.coverClassBytes, bound.policyRef)).result, true);
     const rotated = await rotateOn(program, binder, kitFor(bound));
     assert.equal((await prove(program, binder, rotated.privateState, bound.coverClassBytes, bound.policyRef)).result, true);
+  });
+
+  test('the retired-rotation attack is closed: a gen1 binding cannot rotate onto a key that bound the same wallet in gen2', async () => {
+    const program = await freshProgram();
+    const gen1 = program.addresses.PolicyBinder;
+    const gen2 = await deployAdditionalBinder(program);
+    await program.chain.call(gen2, program.admin, 'set_predecessor', LocalChain.contractReference(gen1));
+
+    // Wallet W bound in gen1 under holder key A, then the handover to gen2.
+    const boundA = await clearedAndBoundHolder({ program, subjectId: 'mei-lin-zhao' });
+    const walletW = boundA.holder.wallet;
+    await program.chain.call(gen1, program.admin, 'retire', LocalChain.contractReference(gen2));
+
+    // A DIFFERENT holder key K binds the SAME wallet W in gen2. Allowed:
+    // the (wallet, K) nullifier is fresh in both generations.
+    const holderK = createHolder(program, { subjectId: 'anya-petrova', wallet: walletW });
+    await givePasses(program, holderK, ALL_CHECKS);
+    await grant(program, holderK.ticket, 'standard');
+    await program.chain.call(gen2, { ...holderK.privateState, bindingSalt: random32Bytes() }, 'bind_policy', holderK.ticket, padTo32Bytes('cover-standard'), random32Bytes());
+
+    // gen2's bind asked gen1 "is (W, K) free?" — and gen1 kept a MARK of
+    // the answer in its own nullifier set. That mark is what closes the
+    // attack without gen1 ever calling upward.
+    const pure = program.chain.pureCircuits(gen1);
+    const nullifierWK = pure.derive_binding_nullifier(walletW_hash(boundA), pure.derive_binding_key(holderK.privateState.secretKey));
+    assert.equal(program.chain.publicLedger(gen1).bindingNullifiers.member(nullifierWK), true, 'gen1 holds the mark left by the gen2 bind');
+
+    // The attack: A's recovery kit rotates the gen1 binding onto key K.
+    // gen1 checks only itself and below — and finds (W, K) already taken.
+    await refuses(
+      rotateOn(program, gen1, kitFor(boundA, { newSecretKey: holderK.privateState.secretKey })),
+      /already bound/
+    );
+
+    // Nothing moved: A still proves the gen1 binding it had, and a rotation
+    // onto a FRESH key still works on the retired binder.
+    const stateA = { secretKey: boundA.holder.privateState.secretKey, walletHash: boundA.holder.privateState.walletHash, bindingSalt: boundA.bindingSalt, recoveryPk: boundA.holder.recoveryPk };
+    assert.equal((await prove(program, gen1, stateA, boundA.coverClassBytes, boundA.policyRef)).result, true);
+    const rotated = await rotateOn(program, gen1, kitFor(boundA));
+    assert.equal((await prove(program, gen1, rotated.privateState, boundA.coverClassBytes, boundA.policyRef)).result, true);
+  });
+
+  test('the attack in the other order is closed too: a key rotated onto in retired gen1 cannot then bind the same wallet in gen2', async () => {
+    const program = await freshProgram();
+    const gen1 = program.addresses.PolicyBinder;
+    const gen2 = await deployAdditionalBinder(program);
+    await program.chain.call(gen2, program.admin, 'set_predecessor', LocalChain.contractReference(gen1));
+    const boundA = await clearedAndBoundHolder({ program, subjectId: 'mei-lin-zhao' });
+    const walletW = boundA.holder.wallet;
+    await program.chain.call(gen1, program.admin, 'retire', LocalChain.contractReference(gen2));
+
+    // First the rotation in retired gen1, onto key K.
+    const holderK = createHolder(program, { subjectId: 'anya-petrova', wallet: walletW });
+    const rotated = await rotateOn(program, gen1, kitFor(boundA, { newSecretKey: holderK.privateState.secretKey }));
+    assert.equal((await prove(program, gen1, rotated.privateState, boundA.coverClassBytes, boundA.policyRef)).result, true);
+
+    // Then K, cleared afresh, tries to bind W in gen2: the chain walk meets
+    // gen1's nullifier for (W, K) and refuses.
+    await givePasses(program, holderK, ALL_CHECKS);
+    await grant(program, holderK.ticket, 'standard');
+    await refuses(
+      program.chain.call(gen2, { ...holderK.privateState, bindingSalt: random32Bytes() }, 'bind_policy', holderK.ticket, padTo32Bytes('cover-standard'), random32Bytes()),
+      /already bound/
+    );
+  });
+
+  test('three generations: a bind in gen3 leaves its mark in gen2 AND gen1', async () => {
+    const program = await freshProgram();
+    const gen1 = program.addresses.PolicyBinder;
+    const gen2 = await deployAdditionalBinder(program);
+    const gen3 = await deployAdditionalBinder(program);
+    await program.chain.call(gen2, program.admin, 'set_predecessor', LocalChain.contractReference(gen1));
+    await program.chain.call(gen3, program.admin, 'set_predecessor', LocalChain.contractReference(gen2));
+    await program.chain.call(gen1, program.admin, 'retire', LocalChain.contractReference(gen2));
+    await program.chain.call(gen2, program.admin, 'retire', LocalChain.contractReference(gen3));
+
+    const bound = await clearedAndBoundHolder({ program, subjectId: 'mei-lin-zhao', binder: gen3 });
+    const pure = program.chain.pureCircuits(gen3);
+    const nullifier = pure.derive_binding_nullifier(bound.holder.privateState.walletHash, pure.derive_binding_key(bound.holder.privateState.secretKey));
+    for (const generation of [gen1, gen2, gen3]) {
+      assert.equal(program.chain.publicLedger(generation).bindingNullifiers.member(nullifier), true);
+    }
   });
 
   test('set_predecessor: admin only, once, and only before the first binding', async () => {

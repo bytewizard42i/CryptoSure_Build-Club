@@ -37,7 +37,8 @@
     "deploy:first": "node --env-file-if-exists=.env src/deploy-program.mjs --only-first",
     "prove-binding": "node --env-file-if-exists=.env src/prove-binding.mjs",
     "exercise-maintenance-key": "node --env-file-if-exists=.env src/exercise-maintenance-key.mjs",
-    "succeed-binder": "node --env-file-if-exists=.env src/succeed-binder.mjs"
+    "succeed-binder": "node --env-file-if-exists=.env src/succeed-binder.mjs",
+    "upgrade-verifier-keys": "node --env-file-if-exists=.env src/upgrade-verifier-keys.mjs"
   },
   "devDependencies": {
     "@noble/curves": "2.4.0"

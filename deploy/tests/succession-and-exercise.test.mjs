@@ -46,6 +46,25 @@ describe('deployment record succession bookkeeping', () => {
     assert.deepEqual(allBinderAddresses(record), [hex(1), hex(2)]);
   });
 
+  test('completeSuccessionInRecord keeps the handover transactions under the retired binder instead of deleting them', () => {
+    const record = recordWithBinder(hex(1));
+    const steps = {
+      'successor:set-clearance-registry': { transactionId: 'w1', blockHeight: 2, completedAt: 'c1' },
+      'successor:define-cover-class:cover-standard': { transactionId: 'w2', blockHeight: 3, completedAt: 'c2' },
+      'successor:set-predecessor': { transactionId: 'w3', blockHeight: 4, completedAt: 'c3' },
+      'retire-predecessor': { transactionId: 'rt', blockHeight: 5, completedAt: 'c4' }
+    };
+    record.pendingSuccession = { address: hex(2), deployTransactionId: 't2', blockHeight: 2, deployedAt: 'd2', steps };
+    completeSuccessionInRecord(record, { successorEntry: { address: hex(2), deployTransactionId: 't2', blockHeight: 2, deployedAt: 'd2' }, retireTransactionId: 'rt', retireBlockHeight: 5 });
+    // Nothing pending any more, but every wiring transaction is still there.
+    assert.equal(record.pendingSuccession, undefined);
+    assert.deepEqual(record.retiredBinders[0].successionSteps, steps);
+    // And it is a copy: the pending object going away cannot take it along.
+    assert.notEqual(record.retiredBinders[0].successionSteps, steps);
+    // The record survives a JSON round trip with the steps intact.
+    assert.deepEqual(JSON.parse(JSON.stringify(record)).retiredBinders[0].successionSteps, steps);
+  });
+
   test('a second succession stacks oldest-first', () => {
     const record = recordWithBinder(hex(1));
     record.pendingSuccession = { address: hex(2), steps: {} };

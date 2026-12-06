@@ -10,6 +10,8 @@
 //   - the deployer seed path is explicit, with no machine-specific default
 //   - a block-limit refusal is explained once, not retried
 //   - a deployment record records WHICH keys were used, and mismatches refuse
+//   - the wallet-hash key is checked by a one-way fingerprint: match passes,
+//     mismatch refuses, an older record without one warns and continues
 // ============================================================================
 
 import test from 'node:test';
@@ -28,7 +30,8 @@ import {
   generateRoleKeyFiles,
   publicRoleKeysForRecord,
   readRoleKeysForNetwork,
-  readRoleKeysFromFolder
+  readRoleKeysFromFolder,
+  walletHashKeyFingerprint
 } from '../src/role-keys.mjs';
 import { CHECK_NAMES } from '../../protocol/program.mjs';
 import { bytesToHex, deriveDemoSecretKey } from '../../protocol/encoding.mjs';
@@ -226,4 +229,44 @@ test('the deployment record check: matching keys pass, missing or different keys
   // And a different key SOURCE refuses too (external vs demo).
   const wrongSource = { network: 'local', roleKeys: { ...record.roleKeys, source: 'external-files' } };
   assert.throws(() => assertRecordMatchesRoleKeys(wrongSource, roleKeys, roleKeyOf), /different role keys/);
+});
+
+test('the wallet-hash key fingerprint: match passes, mismatch refuses, an older record without one warns and continues', async () => {
+  const roleKeys = createDemoRoleKeys();
+  const roleKeyOf = await createRoleKeyFunction();
+  const recorded = publicRoleKeysForRecord(roleKeys, roleKeyOf);
+
+  // The fingerprint is 64 hex characters and is NOT the key itself, nor a
+  // plain sha256 of it (the label is mixed in).
+  assert.match(recorded.walletHashKeyFingerprint, /^[0-9a-f]{64}$/);
+  assert.notEqual(recorded.walletHashKeyFingerprint, bytesToHex(roleKeys.walletHashKey));
+  assert.equal(recorded.walletHashKeyFingerprint, walletHashKeyFingerprint(roleKeys.walletHashKey));
+  // Deterministic: the same key always gives the same fingerprint.
+  assert.equal(walletHashKeyFingerprint(roleKeys.walletHashKey), walletHashKeyFingerprint(new Uint8Array(roleKeys.walletHashKey)));
+
+  // MATCH: the record made by this key set passes.
+  assert.doesNotThrow(() => assertRecordMatchesRoleKeys({ network: 'preview', roleKeys: recorded }, roleKeys, roleKeyOf));
+
+  // MISMATCH: the same admin and operators but a different wallet-hash key
+  // refuses, naming the wallet-hash key, and the message has a next step.
+  const otherWalletHashKey = { ...roleKeys, walletHashKey: deriveDemoSecretKey('some-other-wallet-hash-key') };
+  assert.throws(
+    () => assertRecordMatchesRoleKeys({ network: 'preview', roleKeys: recorded }, otherWalletHashKey, roleKeyOf),
+    (error) => /wallet-hash key/.test(error.message) && /Next step/.test(error.message)
+  );
+
+  // ABSENT: a record written before the fingerprint existed has no field.
+  // That is a warning, not a refusal, so an existing deployment keeps
+  // working until it is redeployed with the field.
+  const { walletHashKeyFingerprint: _omitted, ...withoutFingerprint } = recorded;
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message) => warnings.push(String(message));
+  try {
+    assert.doesNotThrow(() => assertRecordMatchesRoleKeys({ network: 'preview', roleKeys: withoutFingerprint }, otherWalletHashKey, roleKeyOf));
+  } finally {
+    console.warn = originalWarn;
+  }
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /walletHashKeyFingerprint/);
 });

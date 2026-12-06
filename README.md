@@ -92,7 +92,7 @@ npm install
 npm run compile   # about a minute: compiles the eight contracts with keys
 npm run demo      # clears a cast of wallets, checks pairs, binds policies
 npm test          # 129 tests
-cd deploy && npm test   # 28 more: network deployment tooling and real wallet signatures
+cd deploy && npm test   # 59 more: network deployment tooling and real wallet signatures
 ```
 
 Most of the tests call the contracts directly, skipping our own software, to

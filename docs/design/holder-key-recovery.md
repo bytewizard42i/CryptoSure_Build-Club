@@ -37,7 +37,18 @@ which is why that is marked DEMO ONLY everywhere it appears.)
   sealed under the new holder key carrying the *next* recovery public key.
 - A recovery secret is therefore **single-use**: the binding it can move
   holds the next recovery key, so after one rotation the spent secret opens
-  nothing. The new device must mint a fresh kit.
+  nothing. The contract now enforces this — `rotate_binding` refuses a next
+  recovery key equal to the one just used — so a kit cannot be rotated
+  back into reuse by mistake. The new device must mint a fresh kit.
+- A rotation is done in the binder that **holds the binding**, retired or
+  not. A binding is a leaf in the tree it was made in, so that tree is the
+  only place it can be rotated; a successor cannot rotate what it does not
+  hold. A retired binder's rotation check still looks only at itself and
+  its predecessors, and what makes that safe is that every bind made in a
+  successor leaves its nullifier in the sets of every binder below as it
+  passes through `require_unbound` — so a key already used for the wallet
+  above is found in the retired binder's own set
+  (see capacity-and-succession.md, the mark).
 
 **What a recovery kit must contain** — everything `rotate_binding` asks its
 witnesses for, minus the secrets it generates:
@@ -45,6 +56,13 @@ witnesses for, minus the secrets it generates:
 | Field | Where it comes from |
 |---|---|
 | `priorHolderPk`, `priorBindingSalt`, `walletHash`, `policyRef`, `coverClass` | the device / insurer's record |
+
+The insurer's record is the **public** part of the holder's record only:
+binding commitment, nullifier, `holderPk`, `recoveryPk`, `policyRef`,
+`coverClass`. The holder's secret key — and the `bindingState` that carries
+it — must never be handed to the insurer: with it the insurer could compute
+the nullifier of any wallet it screens, which is the test the keyed
+nullifier exists to prevent.
 | `recoverySecret` | kept apart — written down, a separate kit |
 | `newSecretKey` | generated fresh on the new device |
 | `nextRecoverySecret` | generated fresh for the new kit |
@@ -62,6 +80,16 @@ cover class. A rotation is publicly linkable to the bind it follows — that
 is the price of doing it without the old key, and it is stated in the
 contract header.
 
+**What the insurer does after a rotation.** Names the NEW commitment and the
+NEW nullifier when it later releases the binding, and leaves the OLD
+nullifier in the set. The old nullifier is what stops the old key — which
+a thief may still hold, with a wallet-control attestation good for 30 days
+— from binding the wallet again. Removing it is what would let them. If
+the binding was made in a successor binder, the release must be made in
+every binder of the chain, because the bind left its nullifier in each
+one below; the `binding` argument only means something where the binding
+lives, elsewhere pass the same value.
+
 ## What it does NOT solve
 
 - **Losing BOTH the device and the recovery secret.** Then the binding is
@@ -75,6 +103,15 @@ contract header.
   carry `holderPk` — the OLD one. A rotated holder cannot earn a fresh
   clearance until those are re-issued to the new key. Nothing in the
   contracts re-issues them; the issuer must.
+
+  Re-issuing credentials is **not** a substitute for rotation. A stolen
+  device must be answered by rotating the binding: only rotation retires
+  the key the thief holds, and a fresh bind under a new key leaves the old
+  binding live in the thief's hands. Re-issue-and-bind-fresh is acceptable
+  only when BOTH the device and the recovery secret are lost, in which case
+  the old binding is inert (nobody holds its key) and the issuer should
+  note that the wallet already carries one. The response matrix is in
+  [protocol.md](protocol.md), "One wallet, one binding".
 - **No fresh-clearance requirement on rotation.** Today `rotate_binding`
   moves the binding without re-asking for a clearance — deliberately, since
   the binding already exists; the contract's header lists "require a fresh
