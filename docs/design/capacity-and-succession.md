@@ -78,9 +78,19 @@ What this means, mechanically:
   bound to a policy": a gen1 binding cannot rotate onto a key that bound
   the same wallet in gen2, and a key rotated onto in retired gen1 cannot
   then bind the same wallet in gen2.
-- **Anyone may call `require_unbound`.** The mark cannot be forged for a
-  real holder — a nullifier needs the holder's secret binding key — so
-  the worst a stranger can do is pay fees to add junk entries to the set.
+- **Only the successor may call `require_unbound`.** Because the circuit
+  now writes, an open door would allow front-running: a holder's nullifier
+  is public in their pending `bind_policy`, so a watcher could call
+  `require_unbound(n)` on the retired binder first and make the real bind
+  fail with "already bound" until the admin released the mark everywhere
+  (found in the mentor follow-up to the second review, reproduced on the
+  local chain with a keyless caller). A retired binder knows its
+  successor, so `require_unbound` checks `kernel.caller()` and refuses
+  unless the call comes from that contract ("Only this binder's successor
+  can ask"). A top-level call from a user never matches, so a stranger's
+  attempt fails at proof time and nothing is sent. Tested: "only the
+  successor may ask: a stranger calling require_unbound directly cannot
+  plant a mark".
 - **Uniqueness survives the move.** `require_unbound` on the successor
   checks its own set *and* walks the predecessor chain to the bottom, so
   a wallet bound in generation 1 cannot be re-bound under the same key in

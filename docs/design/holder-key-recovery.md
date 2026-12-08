@@ -35,11 +35,15 @@ which is why that is marked DEMO ONLY everywhere it appears.)
   the *old* holder secret **never** features. The old commitment is rebuilt
   and released (the old key stops proving at once), and a new commitment is
   sealed under the new holder key carrying the *next* recovery public key.
-- A recovery secret is therefore **single-use**: the binding it can move
-  holds the next recovery key, so after one rotation the spent secret opens
-  nothing. The contract now enforces this — `rotate_binding` refuses a next
-  recovery key equal to the one just used — so a kit cannot be rotated
-  back into reuse by mistake. The new device must mint a fresh kit.
+- A spent recovery secret opens nothing afterwards: the binding it can
+  move holds the *next* recovery key. The contract refuses a next recovery
+  key equal to **the one just used**, which catches the obvious mistake.
+  It does not remember keys from earlier rotations: rotate with A sealing
+  B, then with B sealing A, and A opens the binding again. True single-use
+  would need an on-chain set of spent recovery keys, which would publicly
+  link a holder's rotations, so the contract deliberately does not keep
+  one. The rule for holders is therefore operational: **always mint a
+  fresh kit on every rotation and never reuse an old one.**
 - A rotation is done in the binder that **holds the binding**, retired or
   not. A binding is a leaf in the tree it was made in, so that tree is the
   only place it can be rotated; a successor cannot rotate what it does not

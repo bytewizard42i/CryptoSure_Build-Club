@@ -320,6 +320,32 @@ describe('succession: retiring a binder and chaining the next one', () => {
     );
   });
 
+  test('only the successor may ask: a stranger calling require_unbound directly cannot plant a mark', async () => {
+    const program = await freshProgram();
+    const gen1 = program.addresses.PolicyBinder;
+    const gen2 = await deployAdditionalBinder(program);
+    await program.chain.call(gen2, program.admin, 'set_predecessor', LocalChain.contractReference(gen1));
+    await program.chain.call(gen1, program.admin, 'retire', LocalChain.contractReference(gen2));
+
+    // The front-running attack from the mentor follow-up: a holder's
+    // nullifier is public in their pending bind_policy, so a watcher calls
+    // require_unbound(n) on the retired binder FIRST, hoping the real bind
+    // then fails with "already bound". A top-level call is never the
+    // successor contract, so the retired binder refuses to write the mark.
+    const { holder } = holderFor(program, 'mei-lin-zhao');
+    await givePasses(program, holder, ALL_CHECKS);
+    await grant(program, holder.ticket, 'standard');
+    const pure = program.chain.pureCircuits(gen1);
+    const nullifier = pure.derive_binding_nullifier(holder.privateState.walletHash, pure.derive_binding_key(holder.privateState.secretKey));
+    await refuses(program.chain.call(gen1, STRANGER, 'require_unbound', nullifier), /Only this binder's successor can ask/);
+    assert.equal(program.chain.publicLedger(gen1).bindingNullifiers.member(nullifier), false, 'no mark was planted');
+
+    // The honest holder's bind in gen2 then succeeds, and THAT is what
+    // leaves the mark in gen1 (the call arrives from the successor contract).
+    await program.chain.call(gen2, { ...holder.privateState, bindingSalt: random32Bytes() }, 'bind_policy', holder.ticket, padTo32Bytes('cover-standard'), random32Bytes());
+    assert.equal(program.chain.publicLedger(gen1).bindingNullifiers.member(nullifier), true, 'the successor bind left its mark');
+  });
+
   test('three generations: a bind in gen3 leaves its mark in gen2 AND gen1', async () => {
     const program = await freshProgram();
     const gen1 = program.addresses.PolicyBinder;

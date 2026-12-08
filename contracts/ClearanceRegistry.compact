@@ -61,7 +61,7 @@
 //     just-in-time checks before a large transfer
 // ============================================================================
 
-pragma language_version >= 0.28;
+pragma language_version 0.28;
 
 import CompactStandardLibrary;
 

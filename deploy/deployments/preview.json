@@ -250,7 +250,35 @@
       "retiredAt": "2026-12-02T02:56:02.463Z",
       "retireTransactionId": "00f0fc052a9a3d8df44d3c3dc2be3c58fc7a118e5f44bddb0261d1f5b11165773f",
       "retireBlockHeight": 359997,
-      "successorAddress": "ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279"
+      "successorAddress": "ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279",
+      "successionSteps": {
+        "successor:set-clearance-registry": {
+          "transactionId": "006428479341cc63f36cf194adf4162e85fa8f7fddec5888c568ff7d25f02c71db",
+          "transactionHash": "e439dfd08f87857f82a1428c7ecbaebef551b703914b913102744962b3b418b4",
+          "blockHeight": 359982
+        },
+        "successor:define-cover-class:cover-standard": {
+          "transactionId": "00f3b3c4919f746952840e0023008da0b669703ffeed8f12d46bea79e6d6bea984",
+          "transactionHash": "075ec809867d93726c01494a74760905f0fb3eafc5c08b0b409e0eb36669bcf2",
+          "blockHeight": 359986
+        },
+        "successor:define-cover-class:cover-enhanced": {
+          "transactionId": "007ec058fd2daafeb730110647a537ba75c4d2f519e708e46c4a0ee0fc2a293294",
+          "transactionHash": "27769db9cfeb2a80ec56d832f11785ab29bd6c17d65657a86fb603e156be9d76",
+          "blockHeight": 359990
+        },
+        "successor:set-predecessor": {
+          "transactionId": "00efdcb5d9c36c3c2e317b62d09a1dccd96b6884d2ac0e454311d315606717683b",
+          "transactionHash": "068c6b3b989011ed3fb58a75a4eb9897323c9d92cef3ef59ac4c9325e7e004dc",
+          "blockHeight": 359994
+        },
+        "retire-predecessor": {
+          "transactionId": "00f0fc052a9a3d8df44d3c3dc2be3c58fc7a118e5f44bddb0261d1f5b11165773f",
+          "transactionHash": "a3fc074252364a15cd1b0657d6e91331e9d3efd881317708b3a71603b243d0dc",
+          "blockHeight": 359997
+        }
+      },
+      "successionStepsNote": "Backfilled 2026-12-07 from the Preview indexer (the tool deleted completed steps at the time; it keeps them since 02b8cb7). transactionId follows the record convention (last indexer identifier); transactionHash is the block transaction hash."
     }
   ],
   "verifierKeyUpgrades": [

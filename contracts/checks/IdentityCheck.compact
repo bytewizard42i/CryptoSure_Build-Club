@@ -82,7 +82,7 @@
 //   - hiding the level too, by proving "level >= what you asked for"
 // ============================================================================
 
-pragma language_version >= 0.28;
+pragma language_version 0.28;
 
 import CompactStandardLibrary;
 

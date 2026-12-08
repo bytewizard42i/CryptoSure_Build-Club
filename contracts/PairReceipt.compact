@@ -33,7 +33,7 @@
 //   - different profiles for sender and receiver
 // ============================================================================
 
-pragma language_version >= 0.28;
+pragma language_version 0.28;
 
 import CompactStandardLibrary;
 

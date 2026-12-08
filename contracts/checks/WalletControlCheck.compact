@@ -32,7 +32,7 @@
 //   - re-proving control on a schedule, to catch a wallet that changed hands
 // ============================================================================
 
-pragma language_version >= 0.28;
+pragma language_version 0.28;
 
 import CompactStandardLibrary;
 

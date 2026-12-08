@@ -53,9 +53,12 @@
 //   the recovery secret plus the kit's device data (prior holder key,
 //   prior binding salt, wallet hash, policy reference, cover class) can
 //   move the binding to a key they control. It must be kept apart from
-//   the device, or it protects nothing. A kit is single-use: rotating
-//   commits the NEXT recovery key, so the previous secret opens nothing
-//   afterwards.
+//   the device, or it protects nothing. A spent kit opens nothing
+//   afterwards: rotating commits the NEXT recovery key. The contract
+//   refuses to seal the key that was JUST used, but it cannot stop a kit
+//   from two rotations back being sealed again (A seals B, B seals A) —
+//   true single-use would need an on-chain set of spent keys, which would
+//   link rotations. Holders must always mint a FRESH kit.
 //
 //   Releasing a rotated binding: the admin names the NEW binding
 //   commitment and the NEW key's nullifier. LEAVE the old key's nullifier
@@ -148,7 +151,7 @@
 //     warrant or a claim investigation (needs its own design and decision)
 // ============================================================================
 
-pragma language_version >= 0.28;
+pragma language_version 0.28;
 
 import CompactStandardLibrary;
 
@@ -442,11 +445,22 @@ export circuit release_binding(binding_nullifier: Bytes<32>, binding: Bytes<32>)
 // lives in a retired binder. A release must therefore be made in every
 // binder that holds the mark — see release_binding.
 //
-// Anyone may call this. The mark cannot be forged for a real holder (a
-// nullifier needs the holder's secret binding key), so the worst a caller
-// can do is pay fees to add junk entries.
+// ONLY THE SUCCESSOR MAY ASK. Because this circuit now writes a mark, an
+// open door would let anyone front-run a holder: a holder's nullifier is
+// public in their pending bind_policy transaction, so a watcher could call
+// require_unbound(n) on this binder first and the real bind would then fail
+// with "already bound" until the admin released the mark in every binder
+// (found in the mentor follow-up to the second review). A retired binder
+// knows its successor, so it checks who is asking: kernel.caller() is
+// some(left(addr)) exactly when another contract calls, and a top-level
+// call from a user never matches. A stranger's attempt fails at proof time.
 export circuit require_unbound(binding_nullifier: Bytes<32>): [] {
   assert(retired, "This binder has not been retired; its successor cannot accept bindings yet");
+  const caller = kernel.caller();
+  assert(
+    caller.is_some && caller.value.is_left && caller.value.left == successor.value,
+    "Only this binder's successor can ask"
+  );
   const nullifier = disclose(binding_nullifier);
   require_unbound_here_and_below(nullifier);
   bindingNullifiers.insert(nullifier);
@@ -509,8 +523,9 @@ export circuit rotate_binding(cover_class: Bytes<32>, policy_ref: Bytes<32>): []
   const new_secret = local_secret_key();
   const new_holder_key = derive_holder_key(new_secret);
   assert(new_holder_key != prior_holder_key, "The new holder key is the same as the old one");
-  // A recovery kit is single-use: the key sealed into the replacement
-  // binding must not be the one that just opened this binding.
+  // The key sealed into the replacement binding must not be the one that
+  // just opened this binding. This catches the obvious mistake only (see
+  // the header): a key from an earlier rotation is not remembered here.
   const next_recovery_key = get_next_recovery_key();
   assert(next_recovery_key != derive_recovery_key(get_recovery_secret()), "The next recovery key is the same as the one just used");
 
