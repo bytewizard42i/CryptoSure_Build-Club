@@ -37,7 +37,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { REPOSITORY_ROOT } from './config.mjs';
+import { REPOSITORY_ROOT, resolveSecretPathSetting } from './config.mjs';
 import { CHECK_NAMES } from '../../protocol/program.mjs';
 import { bytesToHex, deriveDemoSecretKey, hexToBytes } from '../../protocol/encoding.mjs';
 
@@ -176,14 +176,16 @@ export function createDemoRoleKeys() {
 
 /**
  * The role keys a script should use on a given network.
- *   CRYPTOSURE_ROLE_KEYS_FOLDER set  -> the external files, however named
+ *   CRYPTOSURE_<NETWORK>_ROLE_KEYS_FOLDER or CRYPTOSURE_ROLE_KEYS_FOLDER set
+ *                                    -> the external files, however named
+ *                                       (a path naming another public network is refused)
  *   the local rehearsal chain        -> demo keys, with one logged line
  *   any public network               -> refused, with the how-to
  *
  * @param {object} network  from config.mjs getNetworkConfig()
  */
 export function readRoleKeysForNetwork(network) {
-  const folder = process.env[ROLE_KEYS_FOLDER_ENV];
+  const { value: folder } = resolveSecretPathSetting(ROLE_KEYS_FOLDER_ENV, network);
   if (folder) return readRoleKeysFromFolder(folder);
   if (network.wellKnownGenesisSeedHex !== undefined) {
     console.log('Role keys: the built-in DEMO keys are in use. They are allowed on the local rehearsal chain only.');

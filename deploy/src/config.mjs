@@ -58,6 +58,40 @@ export function deployerSeedFilePath() {
   }
   return configured;
 }
+// ---- Per-network secret paths ------------------------------------------------
+// Preview and preprod each have their OWN role keys, maintenance key and holder
+// kits (never shared between networks). To make a mix-up impossible when both
+// are configured at once, a setting may be given per network:
+//   CRYPTOSURE_PREPROD_ROLE_KEYS_FOLDER beats CRYPTOSURE_ROLE_KEYS_FOLDER on
+//   preprod, and so on for every network name (uppercased).
+// And a cheap guard: on a public network, a path whose name mentions ANOTHER
+// public network (e.g. ".../preview-role-keys" while deploying to preprod) is
+// refused outright, because that is exactly the mistake this is meant to stop.
+const PUBLIC_NETWORK_NAMES_FOR_PATH_GUARD = ['preview', 'preprod', 'mainnet'];
+
+/**
+ * @param {string} baseEnvName  e.g. 'CRYPTOSURE_ROLE_KEYS_FOLDER'
+ * @param {object} network      from getNetworkConfig()
+ * @returns {{value: string|undefined, envName: string}} the path and which variable supplied it
+ */
+export function resolveSecretPathSetting(baseEnvName, network) {
+  const networkSpecificEnvName = baseEnvName.replace(/^CRYPTOSURE_/, `CRYPTOSURE_${network.name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_`);
+  const specific = process.env[networkSpecificEnvName];
+  const envName = specific ? networkSpecificEnvName : baseEnvName;
+  const value = specific || process.env[baseEnvName];
+  if (value && network.wellKnownGenesisSeedHex === undefined) {
+    const lowered = value.toLowerCase();
+    const foreign = PUBLIC_NETWORK_NAMES_FOR_PATH_GUARD.find((name) => name !== network.name && lowered.includes(name));
+    if (foreign) {
+      throw new Error(
+        `${envName} points at a path that mentions "${foreign}" but the network is "${network.name}": ${value}\n` +
+        `Secrets are never shared between networks. Next step: set ${networkSpecificEnvName} (or ${baseEnvName}) to the ${network.name} material.`
+      );
+    }
+  }
+  return { value, envName };
+}
+
 /** True when the person running the script named a seed file themselves. */
 export function deployerSeedFileWasChosenExplicitly() {
   return Boolean(process.env.CRYPTOSURE_DEPLOYER_SEED_FILE);

@@ -42,7 +42,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { REPOSITORY_ROOT } from './config.mjs';
+import { REPOSITORY_ROOT, resolveSecretPathSetting } from './config.mjs';
 import { bytesToHex, hexToBytes } from '../../protocol/encoding.mjs';
 
 // The environment variable that names the kit folder. No default.
@@ -195,7 +195,7 @@ export function supersedeHolderKit(folder, subjectId, rotatedKit) {
  * @param {object} network  from config.mjs getNetworkConfig()
  */
 export function holderKitsFolderForNetwork(network) {
-  const folder = process.env[HOLDER_KITS_FOLDER_ENV];
+  const { value: folder } = resolveSecretPathSetting(HOLDER_KITS_FOLDER_ENV, network);
   if (folder) return assertFolderIsOutsideRepository(folder);
   if (network.wellKnownGenesisSeedHex !== undefined) return null;
   throw new Error(

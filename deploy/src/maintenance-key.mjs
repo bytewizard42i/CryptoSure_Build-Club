@@ -51,7 +51,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { sampleSigningKey, signatureVerifyingKey } from '@midnight-ntwrk/compact-runtime';
-import { REPOSITORY_ROOT } from './config.mjs';
+import { REPOSITORY_ROOT, resolveSecretPathSetting } from './config.mjs';
 
 // The environment variable that names the external key file. No default.
 export const MAINTENANCE_KEY_FILE_ENV = 'CRYPTOSURE_MAINTENANCE_KEY_FILE';
@@ -104,7 +104,9 @@ export function readMaintenanceKeyFile(filePath) {
 
 /**
  * The maintenance signing key a deploy should use on a given network.
- *   CRYPTOSURE_MAINTENANCE_KEY_FILE set -> the external file
+ *   CRYPTOSURE_<NETWORK>_MAINTENANCE_KEY_FILE or CRYPTOSURE_MAINTENANCE_KEY_FILE set
+ *                                       -> the external file (a path naming
+ *                                          another public network is refused)
  *   the local rehearsal chain           -> undefined (the SDK samples one
  *                                          and stores it, as before)
  *   any public network                  -> refused, with the how-to
@@ -113,7 +115,7 @@ export function readMaintenanceKeyFile(filePath) {
  * @returns {{signingKey: object|undefined, source: 'external-file'|'sdk-sampled'}}
  */
 export function readMaintenanceKeyForNetwork(network) {
-  const file = process.env[MAINTENANCE_KEY_FILE_ENV];
+  const { value: file } = resolveSecretPathSetting(MAINTENANCE_KEY_FILE_ENV, network);
   if (file) return { signingKey: readMaintenanceKeyFile(file), source: 'external-file' };
   if (network.wellKnownGenesisSeedHex !== undefined) {
     return { signingKey: undefined, source: 'sdk-sampled' };

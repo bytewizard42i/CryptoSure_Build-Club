@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { BUILD_FOLDER, REPOSITORY_ROOT, getNetworkConfig, networkNameFromCommandLine } from '../src/config.mjs';
+import { BUILD_FOLDER, REPOSITORY_ROOT, getNetworkConfig, networkNameFromCommandLine, resolveSecretPathSetting } from '../src/config.mjs';
 import { validateWalletSnapshot, walletSnapshotFilePath, describeSyncProgress } from '../src/wallet.mjs';
 import { CONTRACT_NAMES_IN_DEPLOY_ORDER, loadCompiledContract, provableCircuitNames } from '../src/compiled-contracts.mjs';
 import { WITNESSES } from '../src/witnesses.mjs';
@@ -187,6 +187,35 @@ test('wallet sync snapshot: only a complete v2 snapshot for the same network is 
   assert.match(walletSnapshotFilePath({ name: 'preprod', networkId: 'preprod' }), /\.local-state[\/\\]wallet-sync-snapshot\.preprod\.json$/);
   assert.equal(describeSyncProgress({ shielded: { progress: { appliedIndex: 5, highestRelevantWalletIndex: 9 } } }), 'shielded 5/9, dust ?/?, unshielded ?/?');
   assert.equal(describeSyncProgress(undefined), 'shielded ?/?, dust ?/?, unshielded ?/?');
+});
+
+test('secret paths: per-network variable wins, and a path naming another public network is refused', () => {
+  const names = ['CRYPTOSURE_ROLE_KEYS_FOLDER', 'CRYPTOSURE_PREPROD_ROLE_KEYS_FOLDER'];
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  for (const name of names) delete process.env[name];
+  const preprod = { name: 'preprod', networkId: 'preprod' };
+  const preview = { name: 'preview', networkId: 'preview' };
+  const local = { name: 'local', networkId: 'undeployed', wellKnownGenesisSeedHex: '01' };
+  try {
+    assert.equal(resolveSecretPathSetting('CRYPTOSURE_ROLE_KEYS_FOLDER', preprod).value, undefined);
+    process.env.CRYPTOSURE_ROLE_KEYS_FOLDER = '/secrets/preview-role-keys';
+    // Preview material on preview: fine.
+    assert.equal(resolveSecretPathSetting('CRYPTOSURE_ROLE_KEYS_FOLDER', preview).value, '/secrets/preview-role-keys');
+    // The same generic setting while deploying to preprod: refused by name.
+    assert.throws(() => resolveSecretPathSetting('CRYPTOSURE_ROLE_KEYS_FOLDER', preprod), /mentions "preview" but the network is "preprod"/);
+    // A per-network variable takes precedence and passes.
+    process.env.CRYPTOSURE_PREPROD_ROLE_KEYS_FOLDER = '/secrets/preprod-role-keys';
+    const resolved = resolveSecretPathSetting('CRYPTOSURE_ROLE_KEYS_FOLDER', preprod);
+    assert.equal(resolved.value, '/secrets/preprod-role-keys');
+    assert.equal(resolved.envName, 'CRYPTOSURE_PREPROD_ROLE_KEYS_FOLDER');
+    // The guard does not apply on the local chain (any path is fine there).
+    assert.equal(resolveSecretPathSetting('CRYPTOSURE_ROLE_KEYS_FOLDER', local).value, '/secrets/preview-role-keys');
+  } finally {
+    for (const name of names) {
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+    }
+  }
 });
 
 test('token amounts are formatted from smallest units', () => {
