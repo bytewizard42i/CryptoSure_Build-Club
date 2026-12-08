@@ -36,10 +36,19 @@
 // SECRETS
 //   The seed and keys stay in memory. Nothing here prints or stores them.
 //
+// THE SYNC SNAPSHOT (built 2026-12-08, for preprod)
+//   A brand-new wallet on an OLD chain has to replay that chain's history
+//   before it knows its own balance. Measured on preprod (3.76M blocks):
+//   unshielded instant, shielded ~15 min, DUST ~6 hours (2.28M events at
+//   ~6,000/min). Doing that on every script run is unworkable, so after the
+//   first run the wallet saves its sync cursor and indexed public state to
+//   .local-state/wallet-sync-snapshot.<network>.json (git-ignored) every
+//   two minutes and on close, and restores from it next time. The snapshot
+//   holds NO secret keys (those come from the seed every run); a stale or
+//   corrupt file simply means a cold start, never an error. The same
+//   pattern runs in production for Proof or Bluff (wallet-node.js).
+//
 // IDEAS, NOT BUILT
-//   IDEA: save the wallet's sync state between runs so start-up is faster
-//         (the facade's wallets expose serializeState(); it would go in the
-//         git-ignored .local-state folder, encrypted).
 //   IDEA: an out-of-process signer (hardware key / HSM) by passing a
 //         different `signSegment` function instead of the in-memory keystore.
 // ============================================================================
@@ -57,7 +66,10 @@ import {
   MidnightBech32m
 } from '@midnightntwrk/wallet-sdk';
 import { nativeToken } from '@midnightntwrk/ledger-v9';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { looksLikeSeedHex } from './seed-file.mjs';
+import { LOCAL_STATE_FOLDER } from './config.mjs';
 
 // NIGHT is counted on-chain in its smallest unit (a millionth of a NIGHT) and
 // DUST in its smallest unit (10^-15 of a DUST). These are only for display.
@@ -108,6 +120,70 @@ function withTimeout(promise, milliseconds, whatWeWereWaitingFor) {
 
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+// ---- The sync snapshot -------------------------------------------------------
+// Format version 2 = written by wallet-sdk 2.x. Anything else is a cold start.
+const SNAPSHOT_FORMAT_VERSION = 2;
+const SNAPSHOT_SAVE_INTERVAL_MILLISECONDS = 2 * 60 * 1000;
+
+/** Where a network's snapshot lives. Local rehearsal chains get none: they sync in seconds and are thrown away. */
+export function walletSnapshotFilePath(network) {
+  if (network.networkId === 'undeployed') return null;
+  return path.join(LOCAL_STATE_FOLDER, `wallet-sync-snapshot.${network.name}.json`);
+}
+
+/**
+ * Check a parsed snapshot belongs to this network and has every part.
+ * Returns the snapshot, or null with a reason (never throws).
+ */
+export function validateWalletSnapshot(parsed, networkId) {
+  if (parsed === null || typeof parsed !== 'object') return { snapshot: null, reason: 'not an object' };
+  if (parsed.version !== SNAPSHOT_FORMAT_VERSION) return { snapshot: null, reason: `format version ${parsed.version} (expected ${SNAPSHOT_FORMAT_VERSION})` };
+  if (parsed.networkId !== networkId) return { snapshot: null, reason: `it is for network "${parsed.networkId}", not "${networkId}"` };
+  for (const part of ['shielded', 'unshielded', 'dust']) {
+    if (typeof parsed[part] !== 'string' || parsed[part] === '') return { snapshot: null, reason: `missing the ${part} wallet state` };
+  }
+  return { snapshot: parsed, reason: null };
+}
+
+function readWalletSnapshot(filePath, networkId, log) {
+  if (!filePath) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') log(`Sync snapshot at ${filePath} is unreadable (${error.message}); starting the sync from the beginning.`);
+    return null;
+  }
+  const { snapshot, reason } = validateWalletSnapshot(parsed, networkId);
+  if (!snapshot) log(`Ignoring sync snapshot at ${filePath}: ${reason}; starting the sync from the beginning.`);
+  return snapshot;
+}
+
+async function writeWalletSnapshot(filePath, networkId, facade) {
+  if (!filePath) return;
+  const [shielded, unshielded, dust] = await Promise.all([
+    facade.shielded.serializeState(), facade.unshielded.serializeState(), facade.dust.serializeState()
+  ]);
+  const body = JSON.stringify({ version: SNAPSHOT_FORMAT_VERSION, networkId, savedAt: new Date().toISOString(), shielded, unshielded, dust });
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  // Write to a temporary file then rename: a crash mid-write leaves the old
+  // snapshot intact instead of a half-written one.
+  writeFileSync(`${filePath}.tmp`, body, { mode: 0o600 });
+  renameSync(`${filePath}.tmp`, filePath);
+}
+
+/** One line of sync progress, for the heartbeat. Never throws. */
+export function describeSyncProgress(state) {
+  try {
+    const pair = (progress, applied, target) => `${progress?.[applied] ?? '?'}/${progress?.[target] ?? '?'}`;
+    return `shielded ${pair(state?.shielded?.progress, 'appliedIndex', 'highestRelevantWalletIndex')}, ` +
+      `dust ${pair(state?.dust?.progress, 'appliedIndex', 'highestRelevantWalletIndex')}, ` +
+      `unshielded ${pair(state?.unshielded?.progress, 'appliedId', 'highestTransactionId')}`;
+  } catch {
+    return 'progress unavailable';
+  }
+}
+
 /**
  * Open a headless wallet on a network and start following the chain.
  *
@@ -133,22 +209,73 @@ export async function openHeadlessWallet({ seedHex, network, proofServerUrl, log
     txHistoryStorage: new InMemoryTransactionHistoryStorage(WalletEntrySchema)
   };
 
+  const snapshotFilePath = walletSnapshotFilePath(network);
+  const snapshot = readWalletSnapshot(snapshotFilePath, network.networkId, log);
+  if (snapshot) log(`Resuming the chain sync from the snapshot saved ${snapshot.savedAt} (${snapshotFilePath}).`);
+
   const facade = await WalletFacade.init({
     configuration,
-    shielded: (resolved) => ShieldedWallet(resolved).startWithSeed(seeds.shielded),
+    shielded: (resolved) => (snapshot ? ShieldedWallet(resolved).restore(snapshot.shielded) : ShieldedWallet(resolved).startWithSeed(seeds.shielded)),
     // The unshielded wallet is started with the PUBLIC key only; signing is
     // done by our keystore when a transaction needs it.
-    unshielded: (resolved) => UnshieldedWallet(resolved).startWithPublicKey(PublicKey.fromKeyStore(unshieldedKeystore)),
-    dust: (resolved) => DustWallet(resolved).startWithSeed(seeds.dust)
+    unshielded: (resolved) => (snapshot ? UnshieldedWallet(resolved).restore(snapshot.unshielded) : UnshieldedWallet(resolved).startWithPublicKey(PublicKey.fromKeyStore(unshieldedKeystore))),
+    dust: (resolved) => (snapshot ? DustWallet(resolved).restore(snapshot.dust) : DustWallet(resolved).startWithSeed(seeds.dust))
   });
   await facade.start(seeds);
   log(`Wallet started for ${unshieldedAddress}; following the ${network.name} chain...`);
 
+  // Save progress every two minutes FROM NOW, not only once synced: a cold
+  // sync interrupted at hour five must resume at hour five.
+  let snapshotWriteFailing = false;
+  const saveSnapshot = () => writeWalletSnapshot(snapshotFilePath, network.networkId, facade);
+  const snapshotTimer = snapshotFilePath ? setInterval(() => {
+    saveSnapshot().then(() => { snapshotWriteFailing = false; }).catch((error) => {
+      if (!snapshotWriteFailing) log(`Could not write the sync snapshot: ${error.message} (will keep trying every 2 minutes).`);
+      snapshotWriteFailing = true;
+    });
+  }, SNAPSHOT_SAVE_INTERVAL_MILLISECONDS) : null;
+  snapshotTimer?.unref?.();
+
   let closed = false;
 
-  /** Wait until all three wallets have caught up with the chain. */
-  async function waitUntilSynced(timeoutMilliseconds = 15 * 60 * 1000) {
-    return withTimeout(facade.waitForSyncedState(), timeoutMilliseconds, `the wallet to finish syncing with ${network.name}`);
+  /**
+   * Wait until all three wallets have caught up with the chain.
+   *
+   * Two limits, both about progress rather than a flat clock: a STALL limit
+   * (no cursor movement for 15 minutes means something is wedged, stop
+   * burning provider quota) and an absolute CAP (default 12 hours, because a
+   * legitimate cold preprod sync is ~6 hours; CRYPTOSURE_SYNC_CAP_MINUTES
+   * overrides it). A progress line is logged once a minute while waiting.
+   */
+  async function waitUntilSynced({ stallMilliseconds = 15 * 60 * 1000, capMilliseconds = Number(process.env.CRYPTOSURE_SYNC_CAP_MINUTES || 12 * 60) * 60 * 1000 } = {}) {
+    let lastProgressSignature = '';
+    let lastProgressAt = Date.now();
+    let lastHeartbeatAt = Date.now();
+    const subscription = facade.state().subscribe((state) => {
+      const signature = describeSyncProgress(state);
+      if (signature !== lastProgressSignature) { lastProgressSignature = signature; lastProgressAt = Date.now(); }
+      if (!state.isSynced && Date.now() - lastHeartbeatAt >= 60 * 1000) {
+        lastHeartbeatAt = Date.now();
+        log(`still syncing with ${network.name}: ${signature}`);
+      }
+    });
+    const stallWatch = new Promise((_, reject) => {
+      const timer = setInterval(() => {
+        if (Date.now() - lastProgressAt > stallMilliseconds) {
+          clearInterval(timer);
+          reject(new Error(`The wallet sync with ${network.name} made no progress for ${Math.round(stallMilliseconds / 60000)} minutes (last: ${lastProgressSignature}).\nNext step: check the indexer/provider is up, then run again; the sync resumes from the snapshot.`));
+        }
+      }, 10 * 1000);
+      timer.unref?.();
+    });
+    try {
+      const state = await withTimeout(Promise.race([facade.waitForSyncedState(), stallWatch]), capMilliseconds, `the wallet to finish syncing with ${network.name} (progress is saved; run again to continue)`);
+      // Synced: persist straight away so the next run starts here.
+      await saveSnapshot().catch((error) => log(`Could not write the sync snapshot: ${error.message}`));
+      return state;
+    } finally {
+      subscription.unsubscribe();
+    }
   }
 
   /** Read balances from an already-synced state. Pure: no network. */
@@ -217,6 +344,9 @@ export async function openHeadlessWallet({ seedHex, network, proofServerUrl, log
   async function close() {
     if (closed) return;
     closed = true;
+    if (snapshotTimer) clearInterval(snapshotTimer);
+    // Keep whatever progress was made, synced or not.
+    await saveSnapshot().catch((error) => log(`Could not write the sync snapshot on close: ${error.message}`));
     try {
       await withTimeout(facade.stop(), 30_000, 'the wallet to shut down');
     } catch (error) {

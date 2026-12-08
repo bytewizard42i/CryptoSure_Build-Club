@@ -16,6 +16,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { BUILD_FOLDER, REPOSITORY_ROOT, getNetworkConfig, networkNameFromCommandLine } from '../src/config.mjs';
+import { validateWalletSnapshot, walletSnapshotFilePath, describeSyncProgress } from '../src/wallet.mjs';
 import { CONTRACT_NAMES_IN_DEPLOY_ORDER, loadCompiledContract, provableCircuitNames } from '../src/compiled-contracts.mjs';
 import { WITNESSES } from '../src/witnesses.mjs';
 import { readDeployerSeedHex } from '../src/seed-file.mjs';
@@ -173,6 +174,19 @@ test('deriveWalletKeys is deterministic and network-specific', () => {
   const preview = deriveWalletKeys({ seedHex: throwawaySeed, networkId: 'preview' });
   assert.equal(preview.unshieldedAddress, deriveWalletKeys({ seedHex: throwawaySeed, networkId: 'preview' }).unshieldedAddress);
   assert.match(deriveWalletKeys({ seedHex: throwawaySeed, networkId: 'preprod' }).unshieldedAddress, /^mn_addr_preprod1/);
+});
+
+test('wallet sync snapshot: only a complete v2 snapshot for the same network is restored; local chains get none', () => {
+  const good = { version: 2, networkId: 'preprod', savedAt: 'x', shielded: 's', unshielded: 'u', dust: 'd' };
+  assert.equal(validateWalletSnapshot(good, 'preprod').snapshot, good);
+  assert.match(validateWalletSnapshot({ ...good, networkId: 'preview' }, 'preprod').reason, /for network "preview"/);
+  assert.match(validateWalletSnapshot({ ...good, version: 1 }, 'preprod').reason, /format version 1/);
+  assert.match(validateWalletSnapshot({ ...good, dust: '' }, 'preprod').reason, /missing the dust/);
+  assert.match(validateWalletSnapshot(null, 'preprod').reason, /not an object/);
+  assert.equal(walletSnapshotFilePath({ name: 'local', networkId: 'undeployed' }), null);
+  assert.match(walletSnapshotFilePath({ name: 'preprod', networkId: 'preprod' }), /\.local-state[\/\\]wallet-sync-snapshot\.preprod\.json$/);
+  assert.equal(describeSyncProgress({ shielded: { progress: { appliedIndex: 5, highestRelevantWalletIndex: 9 } } }), 'shielded 5/9, dust ?/?, unshielded ?/?');
+  assert.equal(describeSyncProgress(undefined), 'shielded ?/?, dust ?/?, unshielded ?/?');
 });
 
 test('token amounts are formatted from smallest units', () => {
