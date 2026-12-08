@@ -1,7 +1,7 @@
 {
   "network": "preview",
   "createdAt": "2026-12-02T00:23:44.685Z",
-  "updatedAt": "2026-12-06T05:02:38.878Z",
+  "updatedAt": "2026-12-08T03:29:26.942Z",
   "deployerAddress": "mn_addr_preview17jsz4gpr2t3qsw3nmw2hert4tc0ltu84d86lnc45rjgv4cp8muwsxqpqgh",
   "versions": {
     "compactCompiler": "0.36.1",
@@ -331,6 +331,40 @@
           "removeBlockHeight": 418838,
           "insertTransactionId": "00895d3174cef77ff5b75387b8d377daa649b73640ec9a830d96b8412c217af361",
           "insertBlockHeight": 418841
+        }
+      ]
+    },
+    {
+      "contract": "PolicyBinder",
+      "address": "7e5a624cbb4819faf3e3221a8ac84665c863bc051a378454e846f5dc043c723d",
+      "buildCommit": "0d5f0a86d978f4ad10a1b208a04d9d41f52be87a",
+      "at": "2026-12-08T03:28:15.438Z",
+      "circuits": [
+        {
+          "circuitId": "require_unbound",
+          "oldKeySha256": "a46abaada51ef55d164a25d36be0380b7113ad91529744a9c5aac6078d3ecfc4",
+          "newKeySha256": "6f59eb050609c4d734f2c64932ce4c0c200e9ed59523c1ae60a0e26acd83c0fb",
+          "removeTransactionId": "00c163bafa39b2c189ca669ef764404ddd303e92872c632edb42f74061a229334e",
+          "removeBlockHeight": 446684,
+          "insertTransactionId": "00bbad1c9da0c01390596a13a5b0e3218a137dcb28598b6bf3f27e1175b34fffd9",
+          "insertBlockHeight": 446687
+        }
+      ]
+    },
+    {
+      "contract": "PolicyBinder",
+      "address": "ad6a09ffa0db417276f5c1f8aedfa4612a1a3faf9a01cc541f728669b9ba9279",
+      "buildCommit": "0d5f0a86d978f4ad10a1b208a04d9d41f52be87a",
+      "at": "2026-12-08T03:28:51.137Z",
+      "circuits": [
+        {
+          "circuitId": "require_unbound",
+          "oldKeySha256": "a46abaada51ef55d164a25d36be0380b7113ad91529744a9c5aac6078d3ecfc4",
+          "newKeySha256": "6f59eb050609c4d734f2c64932ce4c0c200e9ed59523c1ae60a0e26acd83c0fb",
+          "removeTransactionId": "006101a78af23abedc12b80124c28f1aa1f7ab247c3ac7bfdd4bb8eaea6307c454",
+          "removeBlockHeight": 446690,
+          "insertTransactionId": "00af548d3ae86d584f7d34c7211f1756b696a65c0666da5f38f10328c5fdc1c6cd",
+          "insertBlockHeight": 446693
         }
       ]
     }
