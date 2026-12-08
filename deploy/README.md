@@ -203,7 +203,7 @@ Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after t
 | `bind_policy` + `prove_binding` | **confirmed** | confirmed | cross-contract |
 | Maintenance key exercise (remove + reinsert one verifier key) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | wrong key refused by the node (`1010: Custom error: 135`); Preview circuit dead blocks 359889-359892; byte-equal after insert; kill-resume confirmed on local |
 | Binder succession (`succeed-binder`) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | second PolicyBinder fit the block limit on both networks; proofs and rotations on the retired binder keep working; re-bind refused cross-contract |
-| Preprod (Blockfrost) | **UNTESTED** | | URL shapes are from a brief, WebSocket URLs are a guess |
+| Preprod (pluggable pipe: Blockfrost, Nexus+Ankr or custom, see `.env.example`) | **UNTESTED** | | provider presets tested offline; on-chain use untested |
 | Headless wallet signing + verification | 15 tests pass | | offline |
 | Browser wallet signing adapter | **UNTESTED-IN-BROWSER** | | 5 tests against a fake wallet only |
 

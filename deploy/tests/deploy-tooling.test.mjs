@@ -88,6 +88,68 @@ test('network configuration: preview is fixed, unknown names and a missing Block
   assert.throws(() => networkNameFromCommandLine(['--network']), /needs a value/);
 });
 
+test('preprod provider presets: nexus+ankr needs its URLs, overrides beat presets, junk is refused', () => {
+  // Snapshot and clear every environment variable this test touches, so the
+  // developer's real .env can never leak into the assertions.
+  const names = [
+    'CRYPTOSURE_PREPROD_PROVIDER',
+    'BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID',
+    'CRYPTOSURE_NEXUS_PREPROD_INDEXER_HTTP_URL',
+    'CRYPTOSURE_NEXUS_PREPROD_INDEXER_WEBSOCKET_URL',
+    'CRYPTOSURE_ANKR_MIDNIGHT_RPC_HTTP_URL',
+    'CRYPTOSURE_ANKR_MIDNIGHT_RPC_WEBSOCKET_URL',
+    'CRYPTOSURE_PREPROD_INDEXER_HTTP_URL',
+    'CRYPTOSURE_PREPROD_INDEXER_WEBSOCKET_URL',
+    'CRYPTOSURE_PREPROD_NODE_RPC_HTTP_URL',
+    'CRYPTOSURE_PREPROD_NODE_RPC_WEBSOCKET_URL'
+  ];
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  for (const name of names) delete process.env[name];
+  const restore = () => {
+    for (const name of names) {
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+    }
+  };
+  try {
+    // The default provider is blockfrost, and it still demands the project id.
+    assert.throws(() => getNetworkConfig('preprod'), /BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID/);
+    process.env.BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID = 'bfid';
+    assert.equal(getNetworkConfig('preprod').indexerHttpUrl, 'https://midnight-preprod.blockfrost.io/api/v0?project_id=bfid');
+
+    // nexus+ankr without its URLs fails loudly, naming what is missing.
+    process.env.CRYPTOSURE_PREPROD_PROVIDER = 'nexus+ankr';
+    assert.throws(() => getNetworkConfig('preprod'), /CRYPTOSURE_NEXUS_PREPROD_INDEXER_HTTP_URL/);
+    process.env.CRYPTOSURE_NEXUS_PREPROD_INDEXER_HTTP_URL = 'https://nexus.example/graphql';
+    process.env.CRYPTOSURE_NEXUS_PREPROD_INDEXER_WEBSOCKET_URL = 'wss://nexus.example/graphql/ws';
+    process.env.CRYPTOSURE_ANKR_MIDNIGHT_RPC_HTTP_URL = 'https://rpc.ankr.com/midnight_testnet/KEY';
+    const pair = getNetworkConfig('preprod');
+    assert.equal(pair.indexerHttpUrl, 'https://nexus.example/graphql');
+    // The node RPC WebSocket is derived from the HTTPS URL by scheme swap.
+    assert.equal(pair.nodeRpcWebSocketUrl, 'wss://rpc.ankr.com/midnight_testnet/KEY');
+
+    // A single-URL override beats the preset (a half-migration: indexer from
+    // Nexus, node RPC still at Blockfrost).
+    process.env.CRYPTOSURE_PREPROD_NODE_RPC_HTTP_URL = 'https://rpc.example.org';
+    assert.equal(getNetworkConfig('preprod').nodeRpcHttpUrl, 'https://rpc.example.org');
+    assert.equal(getNetworkConfig('preprod').indexerHttpUrl, 'https://nexus.example/graphql');
+    delete process.env.CRYPTOSURE_PREPROD_NODE_RPC_HTTP_URL;
+
+    // The custom provider needs all four overrides and complains otherwise.
+    process.env.CRYPTOSURE_PREPROD_PROVIDER = 'custom';
+    assert.throws(() => getNetworkConfig('preprod'), /CRYPTOSURE_PREPROD_INDEXER_HTTP_URL/);
+
+    // Unknown providers and non-URL overrides are refused before any traffic.
+    process.env.CRYPTOSURE_PREPROD_PROVIDER = 'bogus';
+    assert.throws(() => getNetworkConfig('preprod'), /Known providers/);
+    process.env.CRYPTOSURE_PREPROD_PROVIDER = 'blockfrost';
+    process.env.CRYPTOSURE_PREPROD_INDEXER_HTTP_URL = 'not-a-url';
+    assert.throws(() => getNetworkConfig('preprod'), /does not look like a URL/);
+  } finally {
+    restore();
+  }
+});
+
 test('the seed-file reader takes the last line and never repeats file contents in an error', () => {
   const folder = mkdtempSync(path.join(tmpdir(), 'cryptosure-seed-test-'));
   try {

@@ -113,35 +113,115 @@ const NETWORK_BUILDERS = {
     wellKnownGenesisSeedHex: '0000000000000000000000000000000000000000000000000000000000000001'
   }),
 
-  // Preprod: served by Blockfrost, which needs a (free) project id.
-  // UNTESTED: nothing in deploy/ has ever been run against preprod. The URL
-  // shapes are from the task brief; the WebSocket URLs in particular are an
-  // assumption (same host, ws scheme, "/ws" for the indexer) and must be
-  // checked against Blockfrost's documentation before first use.
+  // Preprod: reachable through several possible "pipe" providers, because
+  // Blockfrost (the original one) announced its shutdown in December 2026.
+  // Which pipe is used is chosen with CRYPTOSURE_PREPROD_PROVIDER:
+  //
+  //   blockfrost   (default) indexer + node RPC both from Blockfrost, needs
+  //                BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID. Works while
+  //                Blockfrost's Midnight endpoints are still up.
+  //   nexus+ankr   indexer from Nexus (nexus.gerowallet.io), node RPC from
+  //                Ankr (ankr.com/rpc). Needs the full endpoint URLs copied
+  //                from those dashboards; see deploy/.env.example.
+  //   custom       every URL given individually, for self-hosting or any
+  //                future provider.
+  //
+  // Whichever preset is used, EVERY single URL can be overridden afterwards
+  // with CRYPTOSURE_PREPROD_INDEXER_HTTP_URL, ..._INDEXER_WEBSOCKET_URL,
+  // ..._NODE_RPC_HTTP_URL and ..._NODE_RPC_WEBSOCKET_URL (see the override
+  // layer in getNetworkConfig), so a half-migration (e.g. Blockfrost indexer
+  // plus Ankr node RPC) is possible without any code change.
+  //
+  // UNTESTED: nothing in deploy/ has been run against preprod yet.
   preprod: () => {
-    const projectId = process.env.BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID;
-    if (!projectId) {
-      throw new Error(
-        'The preprod network is served by Blockfrost and needs a project id.\n' +
-        'Next step: create a Midnight preprod project at blockfrost.io, then run with\n' +
-        '  BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID=<your id> npm run <script> -- --network preprod\n' +
-        '(Put it in your shell or a git-ignored .env file, never in code.)'
-      );
+    const provider = (process.env.CRYPTOSURE_PREPROD_PROVIDER || 'blockfrost').toLowerCase();
+    const faucetWebPage = 'https://midnight-tmnight-preprod.nethermind.dev/';
+    const base = { name: 'preprod', networkId: 'preprod', tested: false, faucetWebPage };
+
+    if (provider === 'blockfrost') {
+      const projectId = process.env.BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID;
+      if (!projectId) {
+        throw new Error(
+          'The preprod network is served by Blockfrost and needs a project id.\n' +
+          'Next step: create a Midnight preprod project at blockfrost.io, then run with\n' +
+          '  BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID=<your id> npm run <script> -- --network preprod\n' +
+          '(Put it in your shell or a git-ignored .env file, never in code.\n' +
+          'NOTE: Blockfrost is shutting down. If it refuses new Midnight projects, set\n' +
+          'CRYPTOSURE_PREPROD_PROVIDER=nexus+ankr and see deploy/.env.example.)'
+        );
+      }
+      if (!/^[A-Za-z0-9_-]+$/.test(projectId)) {
+        throw new Error('BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID contains unexpected characters; expected letters, digits, "-" or "_".');
+      }
+      const query = `?project_id=${projectId}`;
+      return {
+        ...base,
+        provider: 'blockfrost',
+        nodeRpcHttpUrl: `https://rpc.midnight-preprod.blockfrost.io${query}`,
+        nodeRpcWebSocketUrl: `wss://rpc.midnight-preprod.blockfrost.io${query}`,
+        indexerHttpUrl: `https://midnight-preprod.blockfrost.io/api/v0${query}`,
+        indexerWebSocketUrl: `wss://midnight-preprod.blockfrost.io/api/v0/ws${query}`
+      };
     }
-    if (!/^[A-Za-z0-9_-]+$/.test(projectId)) {
-      throw new Error('BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID contains unexpected characters; expected letters, digits, "-" or "_".');
+
+    if (provider === 'nexus+ankr') {
+      // Nexus and Ankr both hand you FULL endpoint URLs in their dashboards
+      // (Nexus: indexer HTTP + WebSocket with the key inside; Ankr: one node
+      // RPC URL with the key in the path). We take them verbatim rather than
+      // guessing at their shapes, so a change on their side is a .env edit,
+      // not a code edit.
+      const indexerHttpUrl = process.env.CRYPTOSURE_NEXUS_PREPROD_INDEXER_HTTP_URL;
+      const indexerWebSocketUrl = process.env.CRYPTOSURE_NEXUS_PREPROD_INDEXER_WEBSOCKET_URL;
+      const nodeRpcHttpUrl = process.env.CRYPTOSURE_ANKR_MIDNIGHT_RPC_HTTP_URL;
+      const missing = [];
+      if (!indexerHttpUrl) missing.push('CRYPTOSURE_NEXUS_PREPROD_INDEXER_HTTP_URL (copy it from your Nexus project at nexus.gerowallet.io)');
+      if (!indexerWebSocketUrl) missing.push('CRYPTOSURE_NEXUS_PREPROD_INDEXER_WEBSOCKET_URL (same Nexus project, the WebSocket address)');
+      if (!nodeRpcHttpUrl) missing.push('CRYPTOSURE_ANKR_MIDNIGHT_RPC_HTTP_URL (copy it from ankr.com/rpc -> your project -> Midnight; it looks like https://rpc.ankr.com/midnight_testnet/<key>)');
+      if (missing.length > 0) {
+        throw new Error(
+          'CRYPTOSURE_PREPROD_PROVIDER=nexus+ankr but these settings are missing:\n  - ' + missing.join('\n  - ') +
+          '\nNext step: paste the full endpoint URLs into your git-ignored .env file. They contain API keys: never commit them.'
+        );
+      }
+      // Ankr serves WebSocket at the same address with the wss scheme unless
+      // the dashboard gave a separate one.
+      const nodeRpcWebSocketUrl = process.env.CRYPTOSURE_ANKR_MIDNIGHT_RPC_WEBSOCKET_URL
+        || nodeRpcHttpUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:');
+      return {
+        ...base,
+        provider: 'nexus+ankr',
+        nodeRpcHttpUrl,
+        nodeRpcWebSocketUrl,
+        indexerHttpUrl,
+        indexerWebSocketUrl
+      };
     }
-    const query = `?project_id=${projectId}`;
-    return {
-      name: 'preprod',
-      networkId: 'preprod',
-      tested: false,
-      nodeRpcHttpUrl: `https://rpc.midnight-preprod.blockfrost.io${query}`,
-      nodeRpcWebSocketUrl: `wss://rpc.midnight-preprod.blockfrost.io${query}`,
-      indexerHttpUrl: `https://midnight-preprod.blockfrost.io/api/v0${query}`,
-      indexerWebSocketUrl: `wss://midnight-preprod.blockfrost.io/api/v0/ws${query}`,
-      faucetWebPage: 'https://midnight-tmnight-preprod.nethermind.dev/'
-    };
+
+    if (provider === 'custom') {
+      // Every URL comes straight from the universal override variables
+      // (read below in getNetworkConfig). Here we only check they exist,
+      // so a half-written .env fails loudly before any network traffic.
+      const required = [
+        'CRYPTOSURE_PREPROD_INDEXER_HTTP_URL',
+        'CRYPTOSURE_PREPROD_INDEXER_WEBSOCKET_URL',
+        'CRYPTOSURE_PREPROD_NODE_RPC_HTTP_URL',
+        'CRYPTOSURE_PREPROD_NODE_RPC_WEBSOCKET_URL'
+      ];
+      const missing = required.filter((name) => !process.env[name]);
+      if (missing.length > 0) {
+        throw new Error(
+          'CRYPTOSURE_PREPROD_PROVIDER=custom but these settings are missing:\n  - ' + missing.join('\n  - ') +
+          '\nNext step: fill them in your git-ignored .env file with the endpoint URLs of your provider or your own node and indexer.'
+        );
+      }
+      // Placeholders; the override layer in getNetworkConfig fills them in.
+      return { ...base, provider: 'custom', nodeRpcHttpUrl: '', nodeRpcWebSocketUrl: '', indexerHttpUrl: '', indexerWebSocketUrl: '' };
+    }
+
+    throw new Error(
+      `Unknown CRYPTOSURE_PREPROD_PROVIDER "${provider}". Known providers: blockfrost, nexus+ankr, custom.\n` +
+      'Next step: fix the value in your .env file (or delete the line to use the default, blockfrost).'
+    );
   }
 };
 
@@ -151,14 +231,46 @@ export const KNOWN_NETWORK_NAMES = Object.keys(NETWORK_BUILDERS);
  * The settings for one network.
  * @param {string} networkName  'preview', 'local' or 'preprod'
  */
+// The universal override layer: for ANY network, each of the four endpoint
+// URLs can be replaced individually with an environment variable named
+//   CRYPTOSURE_<NETWORK>_INDEXER_HTTP_URL
+//   CRYPTOSURE_<NETWORK>_INDEXER_WEBSOCKET_URL
+//   CRYPTOSURE_<NETWORK>_NODE_RPC_HTTP_URL
+//   CRYPTOSURE_<NETWORK>_NODE_RPC_WEBSOCKET_URL
+// (<NETWORK> uppercased, e.g. CRYPTOSURE_PREPROD_INDEXER_HTTP_URL). This is
+// what makes the pipe genuinely pluggable: provider presets only pick the
+// defaults, and a migration of one piece at a time (say, move the indexer to
+// Nexus while Blockfrost still serves the node RPC) is a .env edit.
+const OVERRIDEABLE_URL_FIELDS = [
+  ['indexerHttpUrl', 'INDEXER_HTTP_URL'],
+  ['indexerWebSocketUrl', 'INDEXER_WEBSOCKET_URL'],
+  ['nodeRpcHttpUrl', 'NODE_RPC_HTTP_URL'],
+  ['nodeRpcWebSocketUrl', 'NODE_RPC_WEBSOCKET_URL']
+];
+
 export function getNetworkConfig(networkName) {
   const build = NETWORK_BUILDERS[networkName];
   if (build === undefined) {
     throw new Error(`Unknown network "${networkName}". Known networks: ${KNOWN_NETWORK_NAMES.join(', ')}.`);
   }
   const network = build();
+  const prefix = `CRYPTOSURE_${networkName.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_`;
+  const overriddenFields = [];
+  for (const [field, suffix] of OVERRIDEABLE_URL_FIELDS) {
+    const override = process.env[prefix + suffix];
+    if (override) {
+      if (!/^(https?|wss?):\/\//.test(override)) {
+        throw new Error(`${prefix + suffix} does not look like a URL (expected it to start with http://, https://, ws:// or wss://).`);
+      }
+      network[field] = override;
+      overriddenFields.push(field);
+    }
+  }
   if (!network.tested) {
     console.warn(`WARNING: the "${networkName}" network configuration is UNTESTED. Expect to fix URLs before it works.`);
+  }
+  if (overriddenFields.length > 0) {
+    console.warn(`NOTE: ${networkName} endpoint override(s) active for: ${overriddenFields.join(', ')}.`);
   }
   return network;
 }
