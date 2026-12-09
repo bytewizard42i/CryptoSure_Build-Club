@@ -40,7 +40,7 @@ import { submitInsertVerifierKeyTx, submitRemoveVerifierKeyTx } from '@midnight-
 import { createVerifierKey } from '@midnight-ntwrk/midnight-js-types';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { BUILD_FOLDER, REPOSITORY_ROOT } from './config.mjs';
+import { BUILD_FOLDER, REPOSITORY_ROOT, resolveSecretPathSetting } from './config.mjs';
 import { readDeploymentRecord, saveDeploymentRecord } from './deployment-record.mjs';
 import { loadDeployedProgram } from './network-program.mjs';
 import { readRoleKeysForNetwork } from './role-keys.mjs';
@@ -83,9 +83,9 @@ async function main() {
         'Next step: exercise the key against a deployment made with CRYPTOSURE_MAINTENANCE_KEY_FILE set.'
       );
     }
-    const keyFile = process.env[MAINTENANCE_KEY_FILE_ENV];
+    const { value: keyFile, envName } = resolveSecretPathSetting(MAINTENANCE_KEY_FILE_ENV, session.network);
     if (!keyFile) {
-      throw new Error(`${MAINTENANCE_KEY_FILE_ENV} is not set.\nNext step: point it at the key file this deployment was made with.`);
+      throw new Error(`${envName} is not set.\nNext step: point it at the key file this deployment was made with.`);
     }
     const signingKey = readMaintenanceKeyFile(keyFile);
     const fileVerifyingKeyHex = signatureVerifyingKey(signingKey).value;

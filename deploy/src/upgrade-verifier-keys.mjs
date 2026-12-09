@@ -40,7 +40,7 @@ import { createVerifierKey } from '@midnight-ntwrk/midnight-js-types';
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { BUILD_FOLDER, REPOSITORY_ROOT } from './config.mjs';
+import { BUILD_FOLDER, REPOSITORY_ROOT, resolveSecretPathSetting } from './config.mjs';
 import { allBinderAddresses, readDeploymentRecord, saveDeploymentRecord } from './deployment-record.mjs';
 import { MAINTENANCE_KEY_FILE_ENV, assertRecordMatchesMaintenanceAuthority, readMaintenanceKeyFile } from './maintenance-key.mjs';
 import { loadCompiledContract } from './compiled-contracts.mjs';
@@ -146,8 +146,8 @@ async function main() {
     if (record.maintenanceAuthority?.source !== 'external-file') {
       throw new Error(`The "${session.network.name}" deployment's maintenance authority is "${record.maintenanceAuthority?.source ?? 'unrecorded'}", not external-file. Next step: only external-key deployments can be upgraded by this script.`);
     }
-    const keyFile = process.env[MAINTENANCE_KEY_FILE_ENV];
-    if (!keyFile) throw new Error(`${MAINTENANCE_KEY_FILE_ENV} is not set.\nNext step: point it at the key file this deployment was made with.`);
+    const { value: keyFile, envName } = resolveSecretPathSetting(MAINTENANCE_KEY_FILE_ENV, session.network);
+    if (!keyFile) throw new Error(`${envName} is not set.\nNext step: point it at the key file this deployment was made with.`);
     const signingKey = readMaintenanceKeyFile(keyFile);
     assertRecordMatchesMaintenanceAuthority(record, { signingKey, source: 'external-file' });
 
