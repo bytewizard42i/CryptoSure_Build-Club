@@ -48,8 +48,10 @@ It has its own `package.json` so the repository root stays dependency-light.
    # --name        a name so we can refer to it later
    # -p 127.0.0.1:6300:6300   reachable only from this computer, on port 6300
    # -v            verbose logging (an option of midnight-proof-server itself)
+   # Pinned by immutable image digest (not only the mutable ":9.0.2" tag).
    docker run -d --name cryptosure-proof-server -p 127.0.0.1:6300:6300 \
-     midnightntwrk/proof-server:9.0.2 midnight-proof-server -v
+     midnightntwrk/proof-server:9.0.2@sha256:787ef99db4b4706eb14d94ad389ca45f1c09bcdf740afecb01899bfbda63dc64 \
+     midnight-proof-server -v
 
    curl http://127.0.0.1:6300/health      # {"status":"ok",...} means it is ready
    ```
@@ -224,7 +226,7 @@ Pinned exactly (`npm install --save-exact`), taken from Midnight's compatibility
 | `@midnightntwrk/wallet-sdk` | 2.0.1 |
 | `@midnightntwrk/ledger-v9` | 1.0.2 |
 | `@midnightntwrk/dapp-connector-api` | 4.1.0 |
-| Proof server (Docker) | `midnightntwrk/proof-server:9.0.2` |
+| Proof server (Docker, digest-pinned) | `midnightntwrk/proof-server:9.0.2@sha256:787ef99db4b4706eb14d94ad389ca45f1c09bcdf740afecb01899bfbda63dc64` |
 | Local rehearsal only: node / indexer (Docker) | `midnightntwrk/midnight-node:2.1.101` / `midnightntwrk/indexer-standalone:4.4.101` |
 | Test only: `@noble/curves` | 2.4.0 (independent check of the signature format) |
 
@@ -232,6 +234,7 @@ Note the two npm scopes: `@midnight-ntwrk/` (with a hyphen) for Midnight.js and 
 
 ## Things to know before trusting a deployment
 
+- **Artifact manifests and `build/` backup.** Each contract deployed with this tooling records the SHA-256 of its `build/<Contract>/compiler/contract-manifest.json` and of every circuit's `.verifier` key in `deployments/<network>.json`, and verifies key integrity before any transaction is sent. Before a public deployment, keep a second verified copy of `build/` (with a `SHA256SUMS.txt` checksum file) outside the repository so an accidental `--skip-zk` compile or rebuild can never overwrite the exact proving keys matching what is on-chain.
 - **Role keys are external files on public networks.** The admin, operator and wallet-hash keys must come from a folder outside this repository (`CRYPTOSURE_ROLE_KEYS_FOLDER`, see [Role keys](#role-keys)); the scripts refuse a public network without it. The demo keys derived from labels (`protocol/encoding.mjs`, `deriveDemoSecretKey`) are allowed only on the local rehearsal chain. The Nov 2026 Preview deployment ran on demo keys and is retired for exactly this reason.
 - **The private-state database** (`.local-state/<network>/`, git-ignored) holds contract private state; on public networks the maintenance key is NOT left here (it lives in `CRYPTOSURE_MAINTENANCE_KEY_FILE` and the SDK's copy is removed after deploy — see [Maintenance authority key](#maintenance-authority-key)). On the local chain, where that variable is unset, the SDK-sampled key is still kept in this database.
 - **Noise.** The wallet SDK prints `RPC-CORE: ... disconnected ... Normal Closure` lines and occasional `level=WARN` lines while it works. They are not failures.

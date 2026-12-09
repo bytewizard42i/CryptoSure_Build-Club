@@ -42,6 +42,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { REPOSITORY_ROOT } from './config.mjs';
+import { readContractArtifactManifest } from './compiled-contracts.mjs';
 import { completeSuccessionInRecord, readDeploymentRecord, saveDeploymentRecord } from './deployment-record.mjs';
 import { createRoleKeyFunction } from './network-program.mjs';
 import { readRoleKeysForNetwork } from './role-keys.mjs';
@@ -113,6 +114,7 @@ async function main() {
 
     // ---- 1. deploy the successor ------------------------------------------
     if (pending === undefined) {
+      const manifest = readContractArtifactManifest('PolicyBinder');
       console.log(`\nDeploying the successor PolicyBinder (the active binder stays live until step 3):`);
       const deployed = await session.chain.deploy('PolicyBinder', maintenance.signingKey, roleKeyOf(roleKeys.admin));
       pending = {
@@ -121,6 +123,8 @@ async function main() {
         deployTransactionId: deployed.transactionId,
         blockHeight: deployed.blockHeight,
         deployedAt: new Date().toISOString(),
+        manifestSha256: manifest.manifestSha256,
+        verifierKeySha256: manifest.verifierKeySha256,
         steps: {}
       };
       record.pendingSuccession = pending;
@@ -166,7 +170,9 @@ async function main() {
       address: pending.address,
       deployTransactionId: pending.deployTransactionId,
       blockHeight: pending.blockHeight,
-      deployedAt: pending.deployedAt
+      deployedAt: pending.deployedAt,
+      ...(pending.manifestSha256 ? { manifestSha256: pending.manifestSha256 } : {}),
+      ...(pending.verifierKeySha256 ? { verifierKeySha256: pending.verifierKeySha256 } : {})
     };
     completeSuccessionInRecord(record, {
       successorEntry,

@@ -101,6 +101,10 @@ export function deployerSeedFileWasChosenExplicitly() {
 // A program running on THIS computer (docker image midnightntwrk/proof-server)
 // that turns private inputs into zero-knowledge proofs. Private inputs are sent
 // to it, so it should only ever be a local address.
+// Pinned by immutable image digest (not only the mutable ":9.0.2" tag) so a
+// fresh pull on another machine is guaranteed to run the exact same binary.
+export const PROOF_SERVER_IMAGE = 'midnightntwrk/proof-server:9.0.2@sha256:787ef99db4b4706eb14d94ad389ca45f1c09bcdf740afecb01899bfbda63dc64';
+
 export function proofServerUrl() {
   return process.env.CRYPTOSURE_PROOF_SERVER_URL || 'http://127.0.0.1:6300';
 }

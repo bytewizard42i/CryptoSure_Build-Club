@@ -31,7 +31,8 @@
 //         no copy is needed.
 // ============================================================================
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { CompiledContract } from '@midnight-ntwrk/compact-js';
@@ -109,4 +110,118 @@ export async function loadCompiledContract(contractName) {
 export function provableCircuitNames(contractName) {
   const keysFolder = path.join(assertContractIsCompiledWithKeys(contractName), 'keys');
   return readdirSync(keysFolder).filter((fileName) => fileName.endsWith('.prover')).map((fileName) => fileName.replace(/\.prover$/, ''));
+}
+
+const sha256FileHex = (filePath) => createHash('sha256').update(readFileSync(filePath)).digest('hex');
+
+/**
+ * Read and verify the compiled artifact manifest for one contract.
+ *
+ * Compact 0.36+ writes build/<Name>/compiler/contract-manifest.json containing
+ * the SHA-256 hash and byte size of every output file (JS, ZKIR, prover keys,
+ * verifier keys). Recording the manifest's own SHA-256 plus each circuit's
+ * verifier-key SHA-256 in deployments/<network>.json lets any verifier confirm
+ * that a build archive matches the exact artifacts deployed on-chain.
+ *
+ * Integrity check (runs before any transaction):
+ *   - every .verifier file listed in the manifest exists and its on-disk
+ *     SHA-256 matches the manifest
+ *   - every .prover and .bzkir file listed in the manifest exists with the
+ *     expected byte size (catches accidental --skip-zk or truncated keys
+ *     without re-hashing ~1 GB of prover keys on every command)
+ *
+ * @param {string} contractName
+ * @param {string} [buildFolder]  defaults to BUILD_FOLDER (injectable for tests)
+ * @returns {{manifestSha256: string, compilerCommit: string|null, verifierKeySha256: Record<string, string>}}
+ */
+export function readContractArtifactManifest(contractName, buildFolder = BUILD_FOLDER) {
+  const contractFolder = path.join(buildFolder, contractName);
+  const manifestPath = path.join(contractFolder, 'compiler', 'contract-manifest.json');
+  if (!existsSync(manifestPath)) {
+    throw new Error(
+      `Compiled artifact manifest missing for "${contractName}" (${manifestPath}).\n` +
+      'Next step: run "npm run compile" in the repository root so full keys and manifests are generated.'
+    );
+  }
+  const manifestBytes = readFileSync(manifestPath);
+  const manifest = JSON.parse(manifestBytes.toString('utf8'));
+  const manifestSha256 = createHash('sha256').update(manifestBytes).digest('hex');
+
+  // Verify every listed ZKIR binary exists with the recorded size.
+  for (const [fileName, entry] of Object.entries(manifest.zkir ?? {})) {
+    if (entry?.type !== 'file' || !fileName.endsWith('.bzkir')) continue;
+    const filePath = path.join(contractFolder, 'zkir', fileName);
+    if (!existsSync(filePath)) {
+      throw new Error(`Artifact mismatch for "${contractName}": zkir/${fileName} is missing (was --skip-zk run?).`);
+    }
+    const actualSize = statSync(filePath).size;
+    if (actualSize !== entry.size) {
+      throw new Error(`Artifact mismatch for "${contractName}": zkir/${fileName} is ${actualSize} bytes, manifest says ${entry.size}.`);
+    }
+  }
+
+  // Verify every listed prover key exists with its recorded size, and hash
+  // every verifier key on disk against the manifest hash.
+  const verifierKeySha256 = {};
+  const keyEntries = Object.entries(manifest.keys ?? {}).filter(([, entry]) => entry?.type === 'file').sort(([a], [b]) => a.localeCompare(b));
+  for (const [fileName, entry] of keyEntries) {
+    const filePath = path.join(contractFolder, 'keys', fileName);
+    if (!existsSync(filePath)) {
+      throw new Error(`Artifact mismatch for "${contractName}": keys/${fileName} is missing (was --skip-zk run?).`);
+    }
+    const actualSize = statSync(filePath).size;
+    if (actualSize !== entry.size) {
+      throw new Error(`Artifact mismatch for "${contractName}": keys/${fileName} is ${actualSize} bytes, manifest says ${entry.size}.`);
+    }
+    if (fileName.endsWith('.verifier')) {
+      const actualHash = sha256FileHex(filePath);
+      if (actualHash !== entry.hash) {
+        throw new Error(
+          `Artifact mismatch for "${contractName}": keys/${fileName} SHA-256 (${actualHash}) does not match contract-manifest.json (${entry.hash}).`
+        );
+      }
+      verifierKeySha256[fileName.replace(/\.verifier$/, '')] = actualHash;
+    }
+  }
+  if (Object.keys(verifierKeySha256).length === 0) {
+    throw new Error(`Artifact manifest for "${contractName}" lists no .verifier keys (was it compiled with --skip-zk?).`);
+  }
+
+  return {
+    manifestSha256,
+    compilerCommit: manifest['compiler-commit'] ?? null,
+    verifierKeySha256
+  };
+}
+
+/**
+ * Compare a deployment record's recorded artifact hashes against the current
+ * build/ folder. Contracts deployed before manifest recording existed have no
+ * manifestSha256 and are skipped cleanly (checkedCount counts only those with
+ * recorded hashes).
+ *
+ * @param {object} record
+ * @param {string} [buildFolder]
+ * @returns {{checkedCount: number, mismatches: Array<{contractName: string, recordedManifestSha256: string, currentManifestSha256: string, changedVerifierKeys: string[]}>}}
+ */
+export function checkDeploymentRecordAgainstBuild(record, buildFolder = BUILD_FOLDER) {
+  let checkedCount = 0;
+  const mismatches = [];
+  for (const [contractName, entry] of Object.entries(record.contracts ?? {})) {
+    if (!entry?.manifestSha256) continue;
+    checkedCount += 1;
+    const current = readContractArtifactManifest(contractName, buildFolder);
+    if (current.manifestSha256 !== entry.manifestSha256) {
+      const recordedKeys = entry.verifierKeySha256 ?? {};
+      const allCircuits = new Set([...Object.keys(recordedKeys), ...Object.keys(current.verifierKeySha256)]);
+      const changedVerifierKeys = [...allCircuits].filter((circuit) => recordedKeys[circuit] !== current.verifierKeySha256[circuit]).sort();
+      mismatches.push({
+        contractName,
+        recordedManifestSha256: entry.manifestSha256,
+        currentManifestSha256: current.manifestSha256,
+        changedVerifierKeys
+      });
+    }
+  }
+  return { checkedCount, mismatches };
 }

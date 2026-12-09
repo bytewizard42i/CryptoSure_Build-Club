@@ -35,8 +35,8 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { REPOSITORY_ROOT, compilerVersionsOfBuild, installedSdkVersions } from './config.mjs';
-import { CONTRACT_NAMES_IN_DEPLOY_ORDER } from './compiled-contracts.mjs';
+import { PROOF_SERVER_IMAGE, REPOSITORY_ROOT, compilerVersionsOfBuild, installedSdkVersions } from './config.mjs';
+import { CONTRACT_NAMES_IN_DEPLOY_ORDER, checkDeploymentRecordAgainstBuild, readContractArtifactManifest } from './compiled-contracts.mjs';
 import { createDeploymentRecord, deploymentRecordPath, readDeploymentRecord, saveDeploymentRecord } from './deployment-record.mjs';
 import { addressesFromRecord, createRoleKeyFunction, listWiringSteps, validateProgramConfig } from './network-program.mjs';
 import { assertRecordMatchesRoleKeys, publicRoleKeysForRecord, readRoleKeysForNetwork } from './role-keys.mjs';
@@ -51,7 +51,7 @@ function readProgramConfig() {
   return programConfig;
 }
 
-async function deployMissingContracts({ chain, record, adminRoleKey, maintenance, contractNames }) {
+async function deployMissingContracts({ chain, record, adminRoleKey, maintenance, contractNames, manifestsByContract }) {
   for (const contractName of contractNames) {
     const existing = record.contracts[contractName];
     if (existing !== undefined) {
@@ -59,6 +59,7 @@ async function deployMissingContracts({ chain, record, adminRoleKey, maintenance
       await chain.attach(contractName, existing.address);
       continue;
     }
+    const manifest = manifestsByContract[contractName];
     console.log(`  deploy  ${contractName.padEnd(20)} proving and submitting...`);
     const deployed = await chain.deploy(contractName, maintenance.signingKey, adminRoleKey);
     // With an SDK-sampled key (local chain) the record learns the authority's
@@ -70,7 +71,9 @@ async function deployMissingContracts({ chain, record, adminRoleKey, maintenance
       address: deployed.address,
       deployTransactionId: deployed.transactionId,
       blockHeight: deployed.blockHeight,
-      deployedAt: new Date().toISOString()
+      deployedAt: new Date().toISOString(),
+      manifestSha256: manifest.manifestSha256,
+      verifierKeySha256: manifest.verifierKeySha256
     };
     saveDeploymentRecord(record);
     console.log(`  done    ${contractName.padEnd(20)} address ${deployed.address}  tx ${deployed.transactionId}  block ${deployed.blockHeight}`);
@@ -102,6 +105,12 @@ async function sendMissingWiringSteps({ chain, record, steps, admin }) {
 async function main() {
   const onlyFirstContract = process.argv.includes('--only-first');
   const programConfig = readProgramConfig();
+  const targetContracts = onlyFirstContract ? CONTRACT_NAMES_IN_DEPLOY_ORDER.slice(0, 1) : CONTRACT_NAMES_IN_DEPLOY_ORDER;
+  // Verify every compiled contract's manifest and keys on disk BEFORE opening
+  // the wallet or sending any transaction (catches --skip-zk or corrupt keys).
+  const manifestsByContract = Object.fromEntries(targetContracts.map((name) => [name, readContractArtifactManifest(name)]));
+  const firstManifest = manifestsByContract[targetContracts[0]];
+
   const session = await openNetworkSession();
   try {
     const { network, wallet, chain } = session;
@@ -119,7 +128,9 @@ async function main() {
       deployerAddress: wallet.unshieldedAddress,
       versions: {
         ...compilerVersionsOfBuild(),
+        compilerCommit: firstManifest.compilerCommit,
         proofServer: (await readProofServerHealth()).version,
+        proofServerImage: PROOF_SERVER_IMAGE,
         packages: installedSdkVersions()
       },
       roleKeys: publicRoleKeysForRecord(roleKeys, roleKeyOf),
@@ -136,13 +147,20 @@ async function main() {
     assertRecordMatchesRoleKeys(record, roleKeys, roleKeyOf);
     assertRecordMatchesMaintenanceAuthority(record, maintenance);
 
+    const buildCheck = checkDeploymentRecordAgainstBuild(record);
+    if (buildCheck.mismatches.length > 0) {
+      const names = buildCheck.mismatches.map((entry) => entry.contractName).join(', ');
+      console.warn(`WARNING: current build/ differs from the recorded artifact manifest for: ${names}.`);
+    }
+
     console.log(`\nContracts${onlyFirstContract ? ' (--only-first: just the first one)' : ''}:`);
     await deployMissingContracts({
       chain,
       record,
       adminRoleKey: roleKeyOf(roleKeys.admin),
       maintenance,
-      contractNames: onlyFirstContract ? CONTRACT_NAMES_IN_DEPLOY_ORDER.slice(0, 1) : CONTRACT_NAMES_IN_DEPLOY_ORDER
+      contractNames: targetContracts,
+      manifestsByContract
     });
     if (onlyFirstContract) {
       console.log('\nStopped after the first contract, as asked. Run "npm run deploy" for the rest.');

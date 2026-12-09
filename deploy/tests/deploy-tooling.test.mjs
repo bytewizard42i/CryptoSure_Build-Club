@@ -12,12 +12,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { BUILD_FOLDER, REPOSITORY_ROOT, getNetworkConfig, networkNameFromCommandLine, resolveSecretPathSetting } from '../src/config.mjs';
+import { BUILD_FOLDER, PROOF_SERVER_IMAGE, REPOSITORY_ROOT, getNetworkConfig, networkNameFromCommandLine, resolveSecretPathSetting } from '../src/config.mjs';
 import { validateWalletSnapshot, walletSnapshotFilePath, describeSyncProgress } from '../src/wallet.mjs';
-import { CONTRACT_NAMES_IN_DEPLOY_ORDER, loadCompiledContract, provableCircuitNames } from '../src/compiled-contracts.mjs';
+import { CONTRACT_NAMES_IN_DEPLOY_ORDER, checkDeploymentRecordAgainstBuild, loadCompiledContract, provableCircuitNames, readContractArtifactManifest } from '../src/compiled-contracts.mjs';
 import { WITNESSES } from '../src/witnesses.mjs';
 import { readDeployerSeedHex } from '../src/seed-file.mjs';
 import { deriveWalletKeys, formatTokenAmount } from '../src/wallet.mjs';
@@ -215,6 +215,78 @@ test('secret paths: per-network variable wins, and a path naming another public 
       if (saved[name] === undefined) delete process.env[name];
       else process.env[name] = saved[name];
     }
+  }
+});
+
+test('proof server image is pinned by immutable SHA-256 digest', () => {
+  assert.match(PROOF_SERVER_IMAGE, /^midnightntwrk\/proof-server:9\.0\.2@sha256:[0-9a-f]{64}$/);
+});
+
+test('artifact manifests: all eight compiled contracts pass integrity checks; tampering or missing keys are refused', () => {
+  const realManifests = {};
+  for (const contractName of CONTRACT_NAMES_IN_DEPLOY_ORDER) {
+    const manifest = readContractArtifactManifest(contractName);
+    assert.match(manifest.manifestSha256, /^[0-9a-f]{64}$/);
+    assert.ok(Object.keys(manifest.verifierKeySha256).length > 0, `${contractName} should list verifier keys`);
+    for (const hash of Object.values(manifest.verifierKeySha256)) {
+      assert.match(hash, /^[0-9a-f]{64}$/);
+    }
+    realManifests[contractName] = manifest;
+  }
+
+  // Record matching current build/ reports 0 mismatches; legacy entries without
+  // manifestSha256 are skipped cleanly.
+  const record = {
+    contracts: {
+      BanListCheck: { manifestSha256: realManifests.BanListCheck.manifestSha256, verifierKeySha256: realManifests.BanListCheck.verifierKeySha256 },
+      RegionCheck: { address: 'legacy-entry-without-manifest' }
+    }
+  };
+  assert.deepEqual(checkDeploymentRecordAgainstBuild(record), { checkedCount: 1, mismatches: [] });
+
+  // A drifted manifest hash in the record is flagged.
+  const driftedRecord = {
+    contracts: {
+      BanListCheck: {
+        manifestSha256: '0'.repeat(64),
+        verifierKeySha256: { ...realManifests.BanListCheck.verifierKeySha256, prove_not_listed: '1'.repeat(64) }
+      }
+    }
+  };
+  const drift = checkDeploymentRecordAgainstBuild(driftedRecord);
+  assert.equal(drift.checkedCount, 1);
+  assert.equal(drift.mismatches.length, 1);
+  assert.deepEqual(drift.mismatches[0].changedVerifierKeys, ['prove_not_listed']);
+
+  // Copy one contract's small metadata + verifier files into a temp build
+  // folder (skipping large .prover files by creating matching-size sparse files)
+  // to test tamper and missing-key refusal without touching real build/.
+  const tempBuild = mkdtempSync(path.join(tmpdir(), 'cryptosure-manifest-test-'));
+  try {
+    const srcContract = path.join(BUILD_FOLDER, 'PairReceipt');
+    const dstContract = path.join(tempBuild, 'PairReceipt');
+    cpSync(path.join(srcContract, 'compiler'), path.join(dstContract, 'compiler'), { recursive: true });
+    cpSync(path.join(srcContract, 'zkir'), path.join(dstContract, 'zkir'), { recursive: true });
+    cpSync(path.join(srcContract, 'keys'), path.join(dstContract, 'keys'), { recursive: true });
+
+    // Intact copy passes.
+    assert.equal(readContractArtifactManifest('PairReceipt', tempBuild).manifestSha256, realManifests.PairReceipt.manifestSha256);
+
+    // Flipping a byte in a .verifier file (same byte size!) is caught by SHA-256.
+    const firstCircuit = Object.keys(realManifests.PairReceipt.verifierKeySha256)[0];
+    const verifierPath = path.join(dstContract, 'keys', `${firstCircuit}.verifier`);
+    const verifierBytes = Buffer.from(readFileSync(verifierPath));
+    verifierBytes[0] ^= 0xff;
+    writeFileSync(verifierPath, verifierBytes);
+    assert.throws(() => readContractArtifactManifest('PairReceipt', tempBuild), /does not match contract-manifest\.json/);
+
+    // Restore verifier, delete a .prover file (as --skip-zk would) -> refused.
+    verifierBytes[0] ^= 0xff;
+    writeFileSync(verifierPath, verifierBytes);
+    rmSync(path.join(dstContract, 'keys', `${firstCircuit}.prover`));
+    assert.throws(() => readContractArtifactManifest('PairReceipt', tempBuild), /is missing \(was --skip-zk run\?\)/);
+  } finally {
+    rmSync(tempBuild, { recursive: true, force: true });
   }
 });
 

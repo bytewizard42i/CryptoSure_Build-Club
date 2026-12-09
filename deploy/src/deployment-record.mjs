@@ -21,7 +21,8 @@
 //     "roleKeys": { "source", "admin": "<public role key hex>", "operators": { "<check>": "<hex>" },
 //                   "walletHashKeyFingerprint": "<sha256 hex, see role-keys.mjs>" },
 //     "maintenanceAuthority": { "source": "external-file"|"sdk-sampled", "verifyingKey": "<public verifying key hex>" },
-//     "contracts": { "BanListCheck": { "address", "deployTransactionId", "blockHeight", "deployedAt" }, ... },
+//     "contracts": { "BanListCheck": { "address", "deployTransactionId", "blockHeight", "deployedAt",
+//                                      "manifestSha256", "verifierKeySha256": { "<circuit>": "<sha256>" } }, ... },
 //     "wiringSteps": { "<step id>": { "transactionId", "blockHeight", "completedAt" }, ... },
 //     "retiredBinders": [ { "address", "deployTransactionId", "blockHeight", "deployedAt",
 //                           "retiredAt", "retireTransactionId", "retireBlockHeight",
@@ -63,9 +64,12 @@
 //   (local chain) verifyingKey starts null and is filled in when the first
 //   deploy lands.
 //
-// IDEAS, NOT BUILT
-//   IDEA: record the hash of each contract's verifier keys, so a later run can
-//         warn when build/ no longer matches what is on-chain.
+//   "manifestSha256" and "verifierKeySha256" on each contract entry record
+//   the SHA-256 of build/<Contract>/compiler/contract-manifest.json and of
+//   each circuit's .verifier key at deploy time, so later runs and external
+//   auditors can verify that build/ (and its archive) still match on-chain.
+//   Earlier records (such as Preview's initial deploy) omit these fields and
+//   remain valid.
 // ============================================================================
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';

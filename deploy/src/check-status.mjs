@@ -16,6 +16,7 @@
 // ============================================================================
 
 import { getNetworkConfig, networkNameFromCommandLine, proofServerUrl } from './config.mjs';
+import { checkDeploymentRecordAgainstBuild } from './compiled-contracts.mjs';
 import { readSeedHexForNetwork } from './seed-file.mjs';
 import { deriveWalletKeys, formatDust, formatNight, openHeadlessWallet } from './wallet.mjs';
 import { readDeploymentRecord } from './deployment-record.mjs';
@@ -44,6 +45,19 @@ function printDeploymentRecord(networkName) {
   const wiringStepIds = Object.keys(record.wiringSteps);
   console.log(`  wiring steps completed: ${wiringStepIds.length}`);
   for (const stepId of wiringStepIds) console.log(`    ${stepId.padEnd(44)} tx ${record.wiringSteps[stepId].transactionId}`);
+  try {
+    const buildCheck = checkDeploymentRecordAgainstBuild(record);
+    if (buildCheck.checkedCount > 0) {
+      if (buildCheck.mismatches.length === 0) {
+        console.log(`  artifact manifests: ${buildCheck.checkedCount}/${buildCheck.checkedCount} match current build/`);
+      } else {
+        const list = buildCheck.mismatches.map((m) => `${m.contractName}${m.changedVerifierKeys.length ? ` (changed keys: ${m.changedVerifierKeys.join(', ')})` : ''}`).join('; ');
+        console.log(`  WARNING: artifact manifests differ from current build/ for: ${list}`);
+      }
+    }
+  } catch (error) {
+    console.log(`  WARNING: could not verify artifact manifests against build/ (${error.message.split('\n')[0]})`);
+  }
 }
 
 async function main() {
