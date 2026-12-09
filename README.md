@@ -97,8 +97,8 @@ Needs Node.js 22 or later and the Compact toolchain 0.36.1.
 npm install
 npm run compile   # about a minute: compiles the eight contracts with keys
 npm run demo      # clears a cast of wallets, checks pairs, binds policies
-npm test          # 133 tests
-cd deploy && npm test   # 62 more: network deployment tooling and real wallet signatures
+npm test          # 134 tests
+cd deploy && npm test   # 67 more: network deployment tooling and real wallet signatures
 ```
 
 Most of the tests call the contracts directly, skipping our own software, to
@@ -111,7 +111,7 @@ device that lies to the contracts about its private inputs.
 |---|---|
 | The eight contracts | **Real.** Compiled with full proving keys; the tests and demo run the compiled circuits. |
 | Cross-contract calls | **Real code path, run locally.** The Compact runtime executes them against local contract state. |
-| The chain | **Local stand-in** here; `deploy/` deploys to a real network. On **Preview**, 1 Dec 2026: all eight contracts deployed and wired, one clearance + policy binding ran end to end, a holder-key rotation ran on-chain, the external maintenance key was exercised (one verifier key removed and reinserted), and the first PolicyBinder was retired in favour of a successor — Preview now has two binders, the successor active — all with real proofs and with the role keys and the maintenance key in files outside this repository ([deploy/deployments/preview.json](deploy/deployments/preview.json)). On 6 Dec 2026, both live binders were upgraded in place through the maintenance authority (verifier keys swapped for `require_unbound` and `rotate_binding`, followed by a live rotation in the retired binder). The Nov 2026 deployment, which used the public demo keys, is retired ([deploy/deployments/archive/README.md](deploy/deployments/archive/README.md)). |
+| The chain | **Local stand-in** here; `deploy/` deploys to real networks. On **Preprod** (9 Dec 2026): all eight contracts deployed and wired with fresh external role and maintenance keys, artifact manifest SHA-256 hashes, and a digest-pinned proof server; DUST registration, clearance + policy binding, holder-key rotation, external maintenance-key exercise, binder succession (gen-1 `6b8ed5e5…` retired, gen-2 `ce9bf04a…` active), post-succession proof in gen-1, and gen-2 bind through gen-1's successor-only `require_unbound` gate all confirmed on-chain ([deploy/deployments/preprod.json](deploy/deployments/preprod.json)). On **Preview** (1 Dec 2026, upgraded in place 6–7 Dec 2026): the same full lifecycle and two live maintenance-key verifier-key upgrades on both binders ([deploy/deployments/preview.json](deploy/deployments/preview.json)). The Nov 2026 demo-key Preview deployment is retired ([deploy/deployments/archive/README.md](deploy/deployments/archive/README.md)). |
 | Providers | **Mock.** Synthetic answers from `fixtures/mock-subjects.json`. |
 | Wallet signatures | **Real format, new code.** `deploy/src/midnight-wallet-signer.mjs` makes and checks genuine Midnight BIP-340 Schnorr signatures. Untested against a real browser wallet. |
 | The people | **Fictional**, from the public [TestTown](https://github.com/bytewizard42i/TestTownDIDz) test population. Their wallets are unfunded test addresses. |

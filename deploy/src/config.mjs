@@ -170,11 +170,15 @@ const NETWORK_BUILDERS = {
   // layer in getNetworkConfig), so a half-migration (e.g. Blockfrost indexer
   // plus Ankr node RPC) is possible without any code change.
   //
-  // UNTESTED: nothing in deploy/ has been run against preprod yet.
+  // TESTED: blockfrost confirmed end to end on 9 Dec 2026 (DUST registration,
+  // all 8 contracts, 19 wiring steps, clearance + bind + prove, rotation,
+  // maintenance key exercise, binder succession, and gen-2 bind through the
+  // retired binder's require_unbound gate). nexus+ankr and custom remain
+  // untested on-chain until run against those pipes.
   preprod: () => {
     const provider = (process.env.CRYPTOSURE_PREPROD_PROVIDER || 'blockfrost').toLowerCase();
     const faucetWebPage = 'https://midnight-tmnight-preprod.nethermind.dev/';
-    const base = { name: 'preprod', networkId: 'preprod', tested: false, faucetWebPage };
+    const base = { name: 'preprod', networkId: 'preprod', tested: provider === 'blockfrost', faucetWebPage };
 
     if (provider === 'blockfrost') {
       const projectId = process.env.BLOCKFROST_MIDNIGHT_PREPROD_PROJECT_ID;

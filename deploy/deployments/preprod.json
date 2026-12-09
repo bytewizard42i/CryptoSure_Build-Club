@@ -1,0 +1,386 @@
+{
+  "network": "preprod",
+  "createdAt": "2026-12-09T22:11:12.201Z",
+  "updatedAt": "2026-12-09T22:55:51.474Z",
+  "deployerAddress": "mn_addr_preprod17jsz4gpr2t3qsw3nmw2hert4tc0ltu84d86lnc45rjgv4cp8muwsxplsm2",
+  "versions": {
+    "compactCompiler": "0.36.1",
+    "compactLanguage": "0.28.0",
+    "compactRuntime": "0.21.0",
+    "compilerCommit": "7fa3a117c5e7efe9d2c51da04263e5f0b3509144",
+    "proofServer": "9.0.2",
+    "proofServerImage": "midnightntwrk/proof-server:9.0.2@sha256:787ef99db4b4706eb14d94ad389ca45f1c09bcdf740afecb01899bfbda63dc64",
+    "packages": {
+      "@midnight-ntwrk/compact-js": "3.0.2",
+      "@midnight-ntwrk/compact-runtime": "0.21.0",
+      "@midnight-ntwrk/midnight-js": "5.0.1",
+      "@midnight-ntwrk/midnight-js-bundled-contract-module-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-contracts": "5.0.1",
+      "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-indexer-public-data-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-level-private-state-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-node-zk-config-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-types": "5.0.1",
+      "@midnight-ntwrk/midnight-js-utils": "5.0.1",
+      "@midnightntwrk/dapp-connector-api": "4.1.0",
+      "@midnightntwrk/ledger-v9": "1.0.2",
+      "@midnightntwrk/wallet-sdk": "2.0.1"
+    }
+  },
+  "roleKeys": {
+    "source": "external-files",
+    "admin": "38275f6fec48325d90ca2140afe0723b19d14271de0e139af64201cefaaa5aaf",
+    "operators": {
+      "banList": "07000562a830a857d9f1d69f033451f16fef68f7844589de39d2de2b5fa0dd2b",
+      "region": "d0aac4ed41ed74d78981d1b87199ebeafb7e6c0e7c8f28e54ae8bf2178234e91",
+      "identity": "1896dd7a09a92f0359e66e6dea46248f227bd74c3ffc4bf3406651130b6601ea",
+      "education": "5a8301ef670f4f2d33c33a5b2dd2b9e6f1147030dfa510215597e60beb35ab4f",
+      "walletControl": "06663f1553819ccbfad526b794276bada88ca8b4da17e5c9defc63ff1047f88e"
+    },
+    "walletHashKeyFingerprint": "4dd648d89a16b613603a7c3fce4ae3f7d714eb89411ad0ed75e872bc2d54c8c8"
+  },
+  "maintenanceAuthority": {
+    "source": "external-file",
+    "verifyingKey": "dd43142faef10f838adc58ef548b4402892ef208a9f93c98afa877ad8cbcce07"
+  },
+  "contracts": {
+    "BanListCheck": {
+      "address": "578ed8f09409b5b21ea41f14227f4fba1f24f92511bfe6a488c4ee8e5b1bcafe",
+      "deployTransactionId": "0090cec3111adff476a1fd3863ed8098451c864d9e98035c3f4892ae0117958a85",
+      "blockHeight": 3778195,
+      "deployedAt": "2026-12-09T22:11:35.953Z",
+      "manifestSha256": "b13c0b17a74cfd81d5590f49c3352e5e82b71a18103aa46c3ece6e373f9c140d",
+      "verifierKeySha256": {
+        "prove_not_listed": "2a01933f9f09152caa7c70453b7e89d8099945a6a607650aa9f7d4294bcd52bf",
+        "record_screening": "fc950da39c8df6fac0899d2ec329d284296ccadabf10a2ceb80878976ce91cab",
+        "require_pass": "e207808bf92b575a36089b7b43b194e7a23590fc3bb4cb89e5b5e170a26d674e",
+        "revoke_pass": "7d7510e0a39c7cc70f87b2be77c1eccd9c1663b2a5f4696bfe485984e5ec2244",
+        "revoke_screening": "c6af589c46619fd52893ce25580b4b8e06c9300cd9325878d1c4512129ad7902",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470",
+        "set_min_list_version": "aaad3ff5bac2189977ee23044d46e31adf1c3869812f99f24dfd2b783bc45403",
+        "set_operator": "4d7ffb22258428a8a0d4a5be5e93ccab6d8eb5925555f751820ac9c1269d4c0b",
+        "set_shelf_life": "70bd467c12596c4d8acd134b2d8479aca60769936957bd839a8727fd82e1b5c8"
+      }
+    },
+    "RegionCheck": {
+      "address": "714452516cd2636f725b6e26640983bca7cca677c0dc2133b8605a6498f34d79",
+      "deployTransactionId": "0098d78358cbf36bf005f86a1ad798ea2892aec08353c1437387df8ec8f7b1f6d6",
+      "blockHeight": 3778305,
+      "deployedAt": "2026-12-09T22:23:33.239Z",
+      "manifestSha256": "2404c223a27f5b256eade17719645d96adbe2830cbdcb99d077afa04606d8b9c",
+      "verifierKeySha256": {
+        "add_allowed_region": "233d09cd9e38a7e56e14e299ea2522966a2d52dfa1a30163a30f33e6b668bb67",
+        "prove_in_region": "95ef4d742c3ec287007e14e9089071db34ebe104b505900d8b67f8f0cc337f48",
+        "record_region_attestation": "568b4aac47d7ee8fc98b968ce3feb374cf6c74018c83d1806903fe3897b04108",
+        "remove_allowed_region": "50f4caf22bf6c2c496380c48b5153974852444217f7957b61e07746847cee661",
+        "require_pass": "e207808bf92b575a36089b7b43b194e7a23590fc3bb4cb89e5b5e170a26d674e",
+        "revoke_pass": "7d7510e0a39c7cc70f87b2be77c1eccd9c1663b2a5f4696bfe485984e5ec2244",
+        "revoke_region_attestation": "780d2fe96438d4a3e07d4b94e3e31a9c6b4c35641af87b920b6ae5e18824117a",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470",
+        "set_operator": "4d7ffb22258428a8a0d4a5be5e93ccab6d8eb5925555f751820ac9c1269d4c0b",
+        "set_shelf_life": "70bd467c12596c4d8acd134b2d8479aca60769936957bd839a8727fd82e1b5c8"
+      }
+    },
+    "IdentityCheck": {
+      "address": "6fb19ba94818ca248b6c7c4e03c9b70e3cc02fa9f9e5b3bd639e084c27521056",
+      "deployTransactionId": "0049e3e54d6a6eb5cad5486b953ae04110c257570199c8d8d456e39b91f997e45e",
+      "blockHeight": 3778308,
+      "deployedAt": "2026-12-09T22:23:51.150Z",
+      "manifestSha256": "ac6e9389eca46ace316b4d58be4fbaae650b7aed6bc8ee6fa5c37823fc3de5dc",
+      "verifierKeySha256": {
+        "issue_credential": "a8f2efd369dc750be5da9f5e5bc1cfedda10817cac02faf54baa607585a11805",
+        "prove_identity": "d97ea452b85a236e86cde5a294bd8f9cfa97964b6932bbae5d94e61220835658",
+        "require_pass": "e207808bf92b575a36089b7b43b194e7a23590fc3bb4cb89e5b5e170a26d674e",
+        "revoke_credential": "c6af589c46619fd52893ce25580b4b8e06c9300cd9325878d1c4512129ad7902",
+        "revoke_pass": "7d7510e0a39c7cc70f87b2be77c1eccd9c1663b2a5f4696bfe485984e5ec2244",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470",
+        "set_operator": "4d7ffb22258428a8a0d4a5be5e93ccab6d8eb5925555f751820ac9c1269d4c0b",
+        "set_shelf_life": "70bd467c12596c4d8acd134b2d8479aca60769936957bd839a8727fd82e1b5c8"
+      }
+    },
+    "EducationCheck": {
+      "address": "4e5b85a0bfe09791c4fd0bb710abbc4df02c1a4ab83132d2892abcb1ac8242a9",
+      "deployTransactionId": "0035be83d6925d9db423b8c14df5d8752222c632f79db922c80f3fd2b273273faa",
+      "blockHeight": 3778311,
+      "deployedAt": "2026-12-09T22:24:09.409Z",
+      "manifestSha256": "ca03fdccf32e83ab315ad4753184c5898d12f71f1852c833c808b77a06018a0f",
+      "verifierKeySha256": {
+        "issue_certificate": "a8f2efd369dc750be5da9f5e5bc1cfedda10817cac02faf54baa607585a11805",
+        "prove_education": "c000cdb890aa90306d36690ae30a6fcc17a89a490e3b378bf3119f5bbc177aed",
+        "require_pass": "e207808bf92b575a36089b7b43b194e7a23590fc3bb4cb89e5b5e170a26d674e",
+        "revoke_certificate": "c6af589c46619fd52893ce25580b4b8e06c9300cd9325878d1c4512129ad7902",
+        "revoke_pass": "7d7510e0a39c7cc70f87b2be77c1eccd9c1663b2a5f4696bfe485984e5ec2244",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470",
+        "set_operator": "4d7ffb22258428a8a0d4a5be5e93ccab6d8eb5925555f751820ac9c1269d4c0b",
+        "set_shelf_life": "70bd467c12596c4d8acd134b2d8479aca60769936957bd839a8727fd82e1b5c8"
+      }
+    },
+    "WalletControlCheck": {
+      "address": "b1640ff52dc6f6dfeaec1fab59d470080a56b58e8b073d86abc8c952c67ece0a",
+      "deployTransactionId": "00d9dfe113eb5484b291ced3e872b402d17041cff1a27de506a6e26f79639424ba",
+      "blockHeight": 3778314,
+      "deployedAt": "2026-12-09T22:24:27.923Z",
+      "manifestSha256": "9f927b18ee7e98c8d0af365b0946cd952d6a7630e552752bb86b04506441eb5e",
+      "verifierKeySha256": {
+        "prove_wallet_control": "e6f9bf9bbe714708659f97b28fbcd49398d39cb1e6aa021994af152706cf7284",
+        "record_control_attestation": "a8f2efd369dc750be5da9f5e5bc1cfedda10817cac02faf54baa607585a11805",
+        "require_pass": "e207808bf92b575a36089b7b43b194e7a23590fc3bb4cb89e5b5e170a26d674e",
+        "revoke_control_attestation": "c6af589c46619fd52893ce25580b4b8e06c9300cd9325878d1c4512129ad7902",
+        "revoke_pass": "7d7510e0a39c7cc70f87b2be77c1eccd9c1663b2a5f4696bfe485984e5ec2244",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470",
+        "set_operator": "4d7ffb22258428a8a0d4a5be5e93ccab6d8eb5925555f751820ac9c1269d4c0b",
+        "set_shelf_life": "70bd467c12596c4d8acd134b2d8479aca60769936957bd839a8727fd82e1b5c8"
+      }
+    },
+    "ClearanceRegistry": {
+      "address": "ccb9975260080fa6721c34a7449071dbd12456080926ab4696379ba2d9d0ceb6",
+      "deployTransactionId": "005ef1d2e44976d909197951862fa26da926fee6f5815b37ca007cf1907d422f5f",
+      "blockHeight": 3778317,
+      "deployedAt": "2026-12-09T22:24:45.439Z",
+      "manifestSha256": "754de7c63c510e6e47076d552f1d8ccb13554fa070a15efe7f72fa6fbf0cf6cb",
+      "verifierKeySha256": {
+        "define_profile": "1200d21a60b05595fd85cdb6b02f0825b289af13a9f62fdb886c7174ef48ef9f",
+        "grant_clearance": "176d8d721c942dd63e94683a185a189a30409efad2cb2fdfc300bd7688e02449",
+        "register_check": "dddcec9c86548b60bf0319ac96cb16f22f9d51114c308c48bbfbd57d30322633",
+        "require_clearance": "2431c08ac52c3b2c6b7ce1d8309413c21e111cf0b373d3b320b9d3f3c2b1e06d",
+        "revoke_clearance": "1a145d3c78f39f211b370aa19567fdf491584e19340e3092f5a9245e108b7e4f",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470"
+      }
+    },
+    "PairReceipt": {
+      "address": "bd75d9e6f771599da9b8363489235d86782b812ca9e72821e419abb21c5d17b0",
+      "deployTransactionId": "00a62f06610894476470d9102ce3d8ff8a76e5c2367db8f425e5eb8fefb63a15b1",
+      "blockHeight": 3778320,
+      "deployedAt": "2026-12-09T22:25:03.177Z",
+      "manifestSha256": "0610ba7a53a1beb13f48ea42bee43f0ee5bdfc696dedc5b7954a1915ef470dcf",
+      "verifierKeySha256": {
+        "issue_receipt": "ccf5bf3fefa1801a942aec9fe093ed295a6ca3aab7775d1bf4a2d8bc7dd6cad1",
+        "require_receipt": "407dfc1f0f60be3416e5c4fadba19ca13659a9780d4e3a38146405a80c966ccf",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470",
+        "set_clearance_registry": "01b0de677b8bff4607297cbd8216659a6a5ed981490836ce12b8ba70a3aad9cd",
+        "set_receipt_life": "6b821b1ca1d7e3b888aec116d45875d1b03e5e68b42142c43100b66257d0a681"
+      }
+    },
+    "PolicyBinder": {
+      "address": "ce9bf04ac69c3e5d6441cda2b889f3c4fe8451bbed27d6f5916c72ee9ead733d",
+      "deployTransactionId": "003519784920642db5ec42c676e543e7438ee9d1903b403a673ff875fb0c74d381",
+      "blockHeight": 3778585,
+      "deployedAt": "2026-12-09T22:53:51.272Z",
+      "manifestSha256": "8a3c8bf232ed07b52483ba51ab9572dc5d2040dae8cfbbcbbd466136a14b41ab",
+      "verifierKeySha256": {
+        "bind_policy": "b0c2eb93faf4abbf42e53570d35fa98eb347a084c8282cf1da93a76d62560ca6",
+        "define_cover_class": "499f3af5d89a9c2443e944c6672931ebee63955422be3a5eff4883affd99983e",
+        "prove_binding": "b155d076b2dda7e4b02eee2f228b32df1172b23167cb70cb3f126b10980749f8",
+        "release_binding": "27e42e5ec01ba4b0e713009fdcdc22bc637b5a7094b733a656abb0fb8190ed4b",
+        "require_unbound": "6f59eb050609c4d734f2c64932ce4c0c200e9ed59523c1ae60a0e26acd83c0fb",
+        "retire": "dfa47a64eb9211114e9ecbb7fc0f729ff3a64f55de0c584888589dd042686e5c",
+        "rotate_binding": "556c309f15a168885ef83ea3fbb38d499a6034d6a45736b102dd48a534612d5b",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470",
+        "set_clearance_registry": "01b0de677b8bff4607297cbd8216659a6a5ed981490836ce12b8ba70a3aad9cd",
+        "set_predecessor": "a47559b9201aa8798f3e05a737e390f8702b9ae42b65e03d43451bcc4f917828"
+      }
+    }
+  },
+  "wiringSteps": {
+    "add-operator:banList": {
+      "contract": "BanListCheck",
+      "circuit": "set_operator",
+      "transactionId": "00ead3df58c6d808850aa7574925f598996dadf182ecfcd95d64d4931d97e90115",
+      "blockHeight": 3778327,
+      "completedAt": "2026-12-09T22:25:46.142Z"
+    },
+    "register-check:banList": {
+      "contract": "ClearanceRegistry",
+      "circuit": "register_check",
+      "transactionId": "005962a03c8521c0e3c02c532822d81248dcec78105a332789e308f1131b4612f3",
+      "blockHeight": 3778331,
+      "completedAt": "2026-12-09T22:26:11.262Z"
+    },
+    "add-operator:region": {
+      "contract": "RegionCheck",
+      "circuit": "set_operator",
+      "transactionId": "0019d45a60fb1319b48a825d77e7b6fbe80b0c71717456e8ffb2ac256bf7029e68",
+      "blockHeight": 3778335,
+      "completedAt": "2026-12-09T22:26:33.986Z"
+    },
+    "register-check:region": {
+      "contract": "ClearanceRegistry",
+      "circuit": "register_check",
+      "transactionId": "007bc97390ce3e8b5aad1f577e230965bc08acfa51adb8c010be2ad233caf20d9c",
+      "blockHeight": 3778338,
+      "completedAt": "2026-12-09T22:27:00.264Z"
+    },
+    "add-operator:identity": {
+      "contract": "IdentityCheck",
+      "circuit": "set_operator",
+      "transactionId": "00dbecd113994373927e7b5362b76135c6d9ba9401f610a594e9f2088ac9fc081e",
+      "blockHeight": 3778342,
+      "completedAt": "2026-12-09T22:27:23.233Z"
+    },
+    "register-check:identity": {
+      "contract": "ClearanceRegistry",
+      "circuit": "register_check",
+      "transactionId": "0023537686e86f16954642c359c3a0ccf0372e443965718aba95c9872dd943ee9a",
+      "blockHeight": 3778346,
+      "completedAt": "2026-12-09T22:27:46.409Z"
+    },
+    "add-operator:education": {
+      "contract": "EducationCheck",
+      "circuit": "set_operator",
+      "transactionId": "003689667adf381ca1f23f2ac16b6b863eab8b2107d7dc5b770facc2f5c2fb9435",
+      "blockHeight": 3778349,
+      "completedAt": "2026-12-09T22:28:10.875Z"
+    },
+    "register-check:education": {
+      "contract": "ClearanceRegistry",
+      "circuit": "register_check",
+      "transactionId": "00844fea6bde739137a57e05edc4ebe2af63916bf73d533d146a764a00ab2334da",
+      "blockHeight": 3778353,
+      "completedAt": "2026-12-09T22:28:38.477Z"
+    },
+    "add-operator:walletControl": {
+      "contract": "WalletControlCheck",
+      "circuit": "set_operator",
+      "transactionId": "00947193f229346a80b3cf502515f9c12dab162e5bf21e6e0234a9008175225abc",
+      "blockHeight": 3778357,
+      "completedAt": "2026-12-09T22:29:00.907Z"
+    },
+    "register-check:walletControl": {
+      "contract": "ClearanceRegistry",
+      "circuit": "register_check",
+      "transactionId": "00e8dc14f4df3b0f994d78af67432792dc375665984cfe4f89f29137d7531489ed",
+      "blockHeight": 3778361,
+      "completedAt": "2026-12-09T22:29:34.925Z"
+    },
+    "define-profile:basic": {
+      "contract": "ClearanceRegistry",
+      "circuit": "define_profile",
+      "transactionId": "0056c640bcf3bf67e99379eafde3203f7dd8139027ef5b11091947ffeb8d9b284d",
+      "blockHeight": 3778365,
+      "completedAt": "2026-12-09T22:30:05.271Z"
+    },
+    "define-profile:standard": {
+      "contract": "ClearanceRegistry",
+      "circuit": "define_profile",
+      "transactionId": "00c9da0f2ca2d470edffb89d9ce7ff967627334d2019696293aab6655fe34c6558",
+      "blockHeight": 3778369,
+      "completedAt": "2026-12-09T22:30:28.534Z"
+    },
+    "define-profile:enhanced": {
+      "contract": "ClearanceRegistry",
+      "circuit": "define_profile",
+      "transactionId": "007d3449db62c31620dff6028b20d271783d70121f5916ba60479df594c9fde4eb",
+      "blockHeight": 3778373,
+      "completedAt": "2026-12-09T22:30:52.338Z"
+    },
+    "add-allowed-region:REGION-A": {
+      "contract": "RegionCheck",
+      "circuit": "add_allowed_region",
+      "transactionId": "0056fb6ea4abb1119e2a55b47549a35f1d5408310130d32b8f5916c646e09acd06",
+      "blockHeight": 3778377,
+      "completedAt": "2026-12-09T22:31:16.972Z"
+    },
+    "add-allowed-region:REGION-B": {
+      "contract": "RegionCheck",
+      "circuit": "add_allowed_region",
+      "transactionId": "00844dbeacd93559a7e3fe0d17ae7f1cbec3e08d53275f90da6ff817c5cd95a547",
+      "blockHeight": 3778381,
+      "completedAt": "2026-12-09T22:31:40.519Z"
+    },
+    "set-clearance-registry:PolicyBinder": {
+      "contract": "PolicyBinder",
+      "circuit": "set_clearance_registry",
+      "transactionId": "006ea4a82582acff5c5dc926cc051013241016fa70d6f7bededbee1ed92d05fa72",
+      "blockHeight": 3778385,
+      "completedAt": "2026-12-09T22:32:04.710Z"
+    },
+    "set-clearance-registry:PairReceipt": {
+      "contract": "PairReceipt",
+      "circuit": "set_clearance_registry",
+      "transactionId": "00bf5a971df5456afc18c3a83b7e846ee64d69579d1513068179f3cde25cc448c5",
+      "blockHeight": 3778389,
+      "completedAt": "2026-12-09T22:32:28.107Z"
+    },
+    "define-cover-class:cover-standard": {
+      "contract": "PolicyBinder",
+      "circuit": "define_cover_class",
+      "transactionId": "008ca64c5bbe11471cffcc0a83954847f023b70f2b54b438b52e15c341fd310da8",
+      "blockHeight": 3778393,
+      "completedAt": "2026-12-09T22:32:52.875Z"
+    },
+    "define-cover-class:cover-enhanced": {
+      "contract": "PolicyBinder",
+      "circuit": "define_cover_class",
+      "transactionId": "0005bf19c41a3472b217d4120560b39ef32afd1fc456708460eb4de3b5c7867387",
+      "blockHeight": 3778397,
+      "completedAt": "2026-12-09T22:33:16.403Z"
+    }
+  },
+  "maintenanceExercises": [
+    {
+      "contract": "PairReceipt",
+      "circuit": "set_receipt_life",
+      "at": "2026-12-09T22:51:13.311Z",
+      "removeTransactionId": "00a04db442e46dd3f3544f42034cf9057b9cebfca1f44044de388ba395619c50b7",
+      "removeBlockHeight": 3778566,
+      "callWhileRemoved": "Error: PairReceipt.set_receipt_life could not be sent: Operation 'set_receipt_life' is undefined for contract 'bd75d9e6f771599da9b8363489235d86782b",
+      "insertTransactionId": "00784025e5d283f097108a04f19c631402fbc869eb971fe0844e633116e92ddc59",
+      "insertBlockHeight": 3778569,
+      "bytesEqualToBuild": true,
+      "callAfterTransactionId": "00ff79183d7ee8339ad559150fbce95ac3ca33ce6125806849e2c9f23b342cfdac",
+      "callAfterBlockHeight": 3778573
+    }
+  ],
+  "retiredBinders": [
+    {
+      "address": "6b8ed5e579d0740e94ca569b674c3a73ac4cb47c5dd7c9a157310a30ddc39b6f",
+      "deployTransactionId": "0066c214c5d99d0fbdd947e3a8c2c208cf371ca6a1c8206d0c3ef9bb333dce65c5",
+      "blockHeight": 3778323,
+      "deployedAt": "2026-12-09T22:25:20.710Z",
+      "manifestSha256": "8a3c8bf232ed07b52483ba51ab9572dc5d2040dae8cfbbcbbd466136a14b41ab",
+      "verifierKeySha256": {
+        "bind_policy": "b0c2eb93faf4abbf42e53570d35fa98eb347a084c8282cf1da93a76d62560ca6",
+        "define_cover_class": "499f3af5d89a9c2443e944c6672931ebee63955422be3a5eff4883affd99983e",
+        "prove_binding": "b155d076b2dda7e4b02eee2f228b32df1172b23167cb70cb3f126b10980749f8",
+        "release_binding": "27e42e5ec01ba4b0e713009fdcdc22bc637b5a7094b733a656abb0fb8190ed4b",
+        "require_unbound": "6f59eb050609c4d734f2c64932ce4c0c200e9ed59523c1ae60a0e26acd83c0fb",
+        "retire": "dfa47a64eb9211114e9ecbb7fc0f729ff3a64f55de0c584888589dd042686e5c",
+        "rotate_binding": "556c309f15a168885ef83ea3fbb38d499a6034d6a45736b102dd48a534612d5b",
+        "set_admin": "8d980f3eca36a9976b6d02718997f1a914c369b2644469f3d71c72c9cfd3d470",
+        "set_clearance_registry": "01b0de677b8bff4607297cbd8216659a6a5ed981490836ce12b8ba70a3aad9cd",
+        "set_predecessor": "a47559b9201aa8798f3e05a737e390f8702b9ae42b65e03d43451bcc4f917828"
+      },
+      "retiredAt": "2026-12-09T22:55:51.474Z",
+      "retireTransactionId": "00de5e616cb68d42916742e95c1db6db29cf7544cad7b36a34ae75828a1805e64a",
+      "retireBlockHeight": 3778603,
+      "successorAddress": "ce9bf04ac69c3e5d6441cda2b889f3c4fe8451bbed27d6f5916c72ee9ead733d",
+      "successionSteps": {
+        "successor:set-clearance-registry": {
+          "transactionId": "00d386209cf16477ec09c8553119168bd3739290b08012e83d6a3a5e2abfff874e",
+          "blockHeight": 3778588,
+          "completedAt": "2026-12-09T22:54:15.644Z"
+        },
+        "successor:define-cover-class:cover-standard": {
+          "transactionId": "003eb75eda3016d96110d218e62d13fdd8133adc67c5fdf257c61c47e88431786a",
+          "blockHeight": 3778592,
+          "completedAt": "2026-12-09T22:54:45.606Z"
+        },
+        "successor:define-cover-class:cover-enhanced": {
+          "transactionId": "004ccbc40d494502fab3772e0e429c29cf0fb727f2d565ba77e309b5f15edff754",
+          "blockHeight": 3778595,
+          "completedAt": "2026-12-09T22:55:03.558Z"
+        },
+        "successor:set-predecessor": {
+          "transactionId": "00b1321c99625a51add9e5c31c4e3c1443fde8dcd41fe3dc86360ea40e5ea1b1d1",
+          "blockHeight": 3778599,
+          "completedAt": "2026-12-09T22:55:27.806Z"
+        },
+        "retire-predecessor": {
+          "transactionId": "00de5e616cb68d42916742e95c1db6db29cf7544cad7b36a34ae75828a1805e64a",
+          "blockHeight": 3778603,
+          "completedAt": "2026-12-09T22:55:51.473Z"
+        }
+      }
+    }
+  ]
+}

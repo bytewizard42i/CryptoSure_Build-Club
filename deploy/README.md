@@ -195,7 +195,7 @@ Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after t
 | Proof server 9.0.2 healthy | yes | yes | `/health` ok, `/version` 9.0.2 |
 | Wallet sync and balance read | yes | yes | |
 | Faucet funding | **yes** (funded Nov 2026) | n/a | needs a person |
-| DUST registration step | **NOT RUN** | **NOT RUN** (genesis wallet already had DUST) | written from the SDK's types and the official example; untested |
+| DUST registration step | **NOT RUN** (already had DUST) | **NOT RUN** (genesis wallet already had DUST) | **confirmed on Preprod (9 Dec 2026)**: 2 NIGHT coins registered, DUST appeared in 29 s (`tx 002312e4…`) |
 | Deploy `BanListCheck` first | confirmed | confirmed | |
 | Deploy all 8 contracts | **confirmed** | confirmed | |
 | 19 wiring transactions | **confirmed** | confirmed | |
@@ -205,7 +205,7 @@ Dates are 26 Nov 2026 (UTC). "Confirmed" means Midnight.js returned only after t
 | `bind_policy` + `prove_binding` | **confirmed** | confirmed | cross-contract |
 | Maintenance key exercise (remove + reinsert one verifier key) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | wrong key refused by the node (`1010: Custom error: 135`); Preview circuit dead blocks 359889-359892; byte-equal after insert; kill-resume confirmed on local |
 | Binder succession (`succeed-binder`) | **confirmed** (1 Dec 2026) | **confirmed** (1 Dec 2026) | second PolicyBinder fit the block limit on both networks; proofs and rotations on the retired binder keep working; re-bind refused cross-contract |
-| Preprod (pluggable pipe: Blockfrost, Nexus+Ankr or custom, see `.env.example`) | **UNTESTED** | | provider presets tested offline; on-chain use untested |
+| Preprod (Blockfrost pipe; pluggable via `.env.example`) | **confirmed** (9 Dec 2026) | | full lifecycle confirmed on Preprod ([deployments/preprod.json](deployments/preprod.json)): DUST registration, all 8 contracts with artifact manifest hashes, 19 wiring steps, clearance + bind + prove, holder-key rotation, maintenance-key exercise (`PairReceipt.set_receipt_life` dead blocks 3778566–3778569), binder succession (`ce9bf04a…` active), post-succession proof in retired gen-1, and gen-2 bind through gen-1's `kernel.caller()` mark gate. `nexus+ankr` and `custom` presets tested offline only |
 | Headless wallet signing + verification | 15 tests pass | | offline |
 | Browser wallet signing adapter | **UNTESTED-IN-BROWSER** | | 5 tests against a fake wallet only |
 
