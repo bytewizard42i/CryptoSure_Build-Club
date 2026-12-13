@@ -64,6 +64,8 @@ async function main() {
   };
 
   heading('PART 1: clearing wallets  (stops at the first check that does not pass)');
+  console.log('  Profile thresholds: basic = banList + walletControl; standard = + region/identity(1)/education(1); enhanced = identity(2)/education(2).');
+  console.log('  Note: names & addresses printed below are local off-chain test labels only — never written to the ledger.');
   for (const [subjectId, profile] of CLEARANCE_CAST) {
     const { holder, walletSigner, subject } = person(subjectId);
     const result = await clearWallet(program, providers, holder, profile, { walletSigner });
@@ -96,7 +98,7 @@ async function main() {
   const stale = await checkPair(program, providers, directory, { sender: mei.subject.wallet, receiver: subjects['theo-brandt'].wallet });
   console.log(`\n  mei-lin-zhao → theo-brandt, one day later: sender ${stale.sender.status}, receiver ${stale.receiver.status} → ${stale.advice.toUpperCase()}`);
   const renewed = await clearWallet(program, providers, mei.holder, 'enhanced', { walletSigner: mei.walletSigner });
-  console.log(`  mei-lin-zhao renews: asked again → ${renewed.steps.filter((step) => step.reused === false).map((step) => step.check).join(', ')};  reused → ${renewed.steps.filter((step) => step.reused).map((step) => step.check).join(', ')}`);
+  console.log(`  mei-lin-zhao renews: refreshed (expired) → ${renewed.steps.filter((step) => step.reused === false).map((step) => step.check).join(', ')};  reused (still unexpired) → ${renewed.steps.filter((step) => step.reused).map((step) => step.check).join(', ')}`);
   console.log(`    → ${renewed.status.toUpperCase()} until ${asDate(renewed.validUntil)}`);
 
   heading('WHAT AN OBSERVER OF THE CHAIN SAW');

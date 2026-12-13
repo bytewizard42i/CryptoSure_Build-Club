@@ -11,6 +11,16 @@ permanent, verifiable trail; ownership can be proven cryptographically;
 and losses can be prevented, tracked, and in many cases recovered. The
 insurance market just hasn't been built for it yet. We're building it.
 
+## At a glance: status, coverage boundaries, and who sees what
+
+- **Not yet for sale:** CryptoSure is a pre-licensing technology build running live zero-knowledge contracts on Midnight Preprod. No insurance policy is offered, quoted, or sold today; carrier partnership, regulatory authorization, and actuarial pricing are ahead of us.
+- **Planned launch scope vs. explicit exclusions:** Intended starting scope is narrow — verified unauthorized wallet compromise under defined security controls. **Excluded at launch:** voluntary transfers, malicious token approvals or phishing signatures you authorized, market/price drops, and unapproved third-party DeFi protocol failures.
+- **Who sees what (honest trust boundary):**
+  - **Public Midnight chain:** Sees anonymous tickets, pass roots, profile names, nullifiers, and expiry timestamps — never names, wallet addresses, balances, or policy text.
+  - **Screening & wallet-control operators:** Must see the wallet address to screen against sanctions lists and verify wallet control.
+  - **Off-chain service directory:** Keeps a private address-to-ticket lookup table so pair checks can find a wallet's clearance.
+  - **Known privacy limit:** Proof-submission timing can still be correlated with issuance; full disclosure details live in [`docs/design/protocol.md`](docs/design/protocol.md).
+
 ## What we're exploring
 
 - Coverage that knows what it covers: written scope, bound to the policy,
@@ -91,7 +101,15 @@ the interface in [`protocol/providers/README.md`](protocol/providers/README.md).
 
 ### Run it
 
-Needs Node.js 22 or later and the Compact toolchain 0.36.1.
+**Prerequisites:**
+- Node.js 22 or later (`node -v`)
+- Compact toolchain `0.36.1` (language `0.28`, Ledger 9):
+  ```bash
+  curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
+  compact update 0.36.1
+  compact compile --version   # verify 0.36.1
+  ```
+  Compatibility reference: [Midnight Support Matrix](https://docs.midnight.network/relnotes/support-matrix).
 
 ```bash
 npm install
@@ -104,6 +122,18 @@ cd deploy && npm test   # 67 more: network deployment tooling and real wallet si
 Most of the tests call the contracts directly, skipping our own software, to
 show each contract refuses bad input on its own. One file plays a dishonest
 device that lies to the contracts about its private inputs.
+
+### Live on Midnight Preprod (9 Dec 2026)
+
+All eight contracts, 19 wiring steps, holder-key rotation, external maintenance-key exercise, and live binder succession are confirmed on Midnight Preprod ([full record with tx hashes and SHA-256 artifact manifests](deploy/deployments/preprod.json)):
+
+| Contract | Preprod Address | Deployed Block |
+|---|---|---:|
+| `ClearanceRegistry` | `ccb9975260080fa6721c34a7449071dbd12456080926ab4696379ba2d9d0ceb6` | 3,778,317 |
+| `PairReceipt` | `bd75d9e6f771599da9b8363489235d86782b812ca9e72821e419abb21c5d17b0` | 3,778,320 |
+| `PolicyBinder` (active gen-2) | `ce9bf04ac69c3e5d6441cda2b889f3c4fe8451bbed27d6f5916c72ee9ead733d` | 3,778,585 |
+| `PolicyBinder` (retired gen-1) | `6b8ed5e579d0740e94ca569b674c3a73ac4cb47c5dd7c9a157310a30ddc39b6f` | 3,778,323 |
+| 5 check contracts (`BanList`…`WalletControl`) | See [`deploy/deployments/preprod.json`](deploy/deployments/preprod.json) | 3,778,195–3,778,314 |
 
 ### What is real and what is simulated
 

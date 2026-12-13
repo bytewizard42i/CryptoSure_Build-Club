@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CryptoSure — Interactive Business &amp; Financial Model (Build Club Week 6)</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #111b2e;
+    --panel-alt: #16233b;
+    --border: #243656;
+    --text: #e6edf7;
+    --muted: #93a4c3;
+    --accent: #38bdf8;
+    --teal: #14b8a6;
+    --good: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: radial-gradient(circle at top right, #14223b 0%, var(--bg) 55%);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 28px 20px 64px; }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+    margin-bottom: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: flex-end;
+  }
+  .eyebrow {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--teal);
+    font-weight: 700;
+  }
+  h1 { margin: 4px 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 14px; max-width: 720px; margin: 0; }
+  .badge {
+    display: inline-block;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(20, 184, 166, 0.14);
+    border: 1px solid rgba(20, 184, 166, 0.35);
+    color: #5eead4;
+    font-weight: 600;
+  }
+  .notice {
+    background: rgba(245, 158, 11, 0.10);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fde68a;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .preset-btn {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .preset-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .preset-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--accent);
+    color: #bae6fd;
+  }
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .kpi-val { font-size: 24px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+  .good { color: var(--good); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .grid-main {
+    display: grid;
+    grid-template-columns: 350px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 960px) { .grid-main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .card-desc { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; }
+  .slider-group { margin-bottom: 14px; }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 5px;
+  }
+  .slider-val { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .slider-hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .chart-box {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+  .ledger-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 760px) { .ledger-split { grid-template-columns: 1fr; } }
+  .meter-track {
+    height: 18px;
+    background: #1f2e4a;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    margin: 10px 0 8px;
+    border: 1px solid var(--border);
+  }
+  .meter-seg { height: 100%; transition: width 0.2s ease; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; }
+  .assump-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .assump-card {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--warn);
+    border-radius: 10px;
+    padding: 15px 16px;
+  }
+  .assump-card h3 { margin: 0 0 8px; font-size: 14.5px; color: #f8fafc; }
+  .assump-card p { margin: 6px 0; font-size: 12.5px; color: #cbd5e1; }
+  .assump-card strong { color: #f8fafc; }
+  footer {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Build Club Cohort 2 &middot; Week 6 Homework</div>
+      <h1>CryptoSure &mdash; Business &amp; Financial Model</h1>
+      <p class="sub">
+        Interactive stress-test of our operating P&amp;L (<strong>Ledger A</strong>) separated cleanly from the licensed carrier's underwriting book (<strong>Ledger B</strong>). Drag any slider to break the three core assumptions.
+      </p>
+    </div>
+    <span class="badge">Live Preprod Contracts &middot; 24-Month Model</span>
+  </header>
+
+  <div class="notice">
+    <strong>Honest starting line:</strong> Dedicated company cash today is <strong>$0</strong> (founder draws $0 salary and pays ~$350/mo out of pocket to run the live Midnight Preprod contracts). No policy is quoted or sold today. All premium rates below are illustrative placeholders pending an outside P&amp;C actuarial memo and carrier filing.
+  </div>
+
+  <div class="presets">
+    <button class="preset-btn" data-preset="today">Phase 0: Today ($0 Cash)</button>
+    <button class="preset-btn" data-preset="lean">Lean Bridge ($250k &middot; API-First)</button>
+    <button class="preset-btn active" data-preset="base">Base Case ($600k Pre-Seed)</button>
+    <button class="preset-btn" data-preset="nocarrier">Assumption #1 Fails (Carrier Says No)</button>
+    <button class="preset-btn" data-preset="stress">Downside Stress (Delay + 72% Loss)</button>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">Starting Capital</div>
+      <div class="kpi-val" id="k-cash">$600,000</div>
+      <div class="kpi-sub" id="k-cash-sub">Pre-seed SAFE (Base Case)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Operating Break-Even</div>
+      <div class="kpi-val good" id="k-be">Month 20</div>
+      <div class="kpi-sub" id="k-be-sub">First cash-flow positive month</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Lowest Cash Point</div>
+      <div class="kpi-val" id="k-trough">$116,356</div>
+      <div class="kpi-sub" id="k-trough-sub">Cash safety cushion across M1&ndash;M24</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">M24 Run-Rate Revenue</div>
+      <div class="kpi-val" id="k-arr">$524,680</div>
+      <div class="kpi-sub" id="k-arr-sub">36% Policy Comm &middot; 64% Validation API</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Carrier Combined Ratio</div>
+      <div class="kpi-val good" id="k-comb">85.0%</div>
+      <div class="kpi-sub" id="k-comb-sub">Ledger B (&lt;100% = profitable paper)</div>
+    </div>
+  </div>
+
+  <div class="grid-main">
+    <div class="card">
+      <h2>Stress-Test Levers</h2>
+      <p class="card-desc">Each slider directly tests one of the three assumptions this model rests on.</p>
+
+      <div class="slider-group">
+        <div class="slider-head"><span>Pre-Seed Capital Raised</span><span class="slider-val" id="v-raise">$600,000</span></div>
+        <input id="s-raise" type="range" min="0" max="750000" step="25000" value="600000" />
+        <div class="slider-hint">Today = $0. Mandatory regulatory/audit gate is ~$250k before Policy #1.</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-head"><span>Carrier Pilot Launch Month (Assump. #3)</span><span class="slider-val" id="v-launch">Month 10</span></div>
+        <input id="s-launch" type="range" min="8" max="20" step="1" value="10" />
+        <div class="slider-hint">PA licensing + carrier onboarding slip pushes policy commissions right.</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-head"><span>Expected Carrier Loss Ratio (Assump. #2)</span><span class="slider-val" id="v-loss">50%</span></div>
+        <input id="s-loss" type="range" min="30" max="80" step="2" value="50" />
+        <div class="slider-hint">Carrier load is 15%. If Loss + Comm + 15% &gt; 100%, carrier pulls paper.</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-head"><span>CryptoSure Commission % (Assump. #2)</span><span class="slider-val" id="v-comm">20%</span></div>
+        <input id="s-comm" type="range" min="10" max="25" step="1" value="20" />
+        <div class="slider-hint">Standard specialty producer/MGA commission band: 15%&ndash;25%.</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-head"><span>Policy Volume Scale (Assump. #1)</span><span class="slider-val" id="v-pol">100%</span></div>
+        <input id="s-pol" type="range" min="0" max="150" step="10" value="100" />
+        <div class="slider-hint">Set to 0% to test what happens if no carrier accepts ZK underwriting.</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-head"><span>B2B Validation API Scale (PairReceipt)</span><span class="slider-val" id="v-api">100%</span></div>
+        <input id="s-api" type="range" min="0" max="150" step="10" value="100" />
+        <div class="slider-hint">Pure software compliance fee (ClearanceRegistry + PairReceipt, M6+).</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Ledger A &mdash; CryptoSure Cash Runway &amp; Monthly Revenue vs. Burn</h2>
+        <p class="card-desc">EnterpriseZK Labs LLC operating account ONLY. Never commingled with policyholder claims reserves.</p>
+        <div class="chart-box">
+          <svg id="chart-cash" viewBox="0 0 740 240" width="100%" height="240" aria-label="Cash and Revenue chart"></svg>
+          <div class="legend">
+            <span><span class="dot" style="background:#38bdf8"></span>Ending Cash Balance (left scale)</span>
+            <span><span class="dot" style="background:#22c55e"></span>Monthly Revenue (right scale)</span>
+            <span><span class="dot" style="background:#f59e0b"></span>Monthly Total Cost (right scale)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ledger-split">
+        <div class="card">
+          <h2>Ledger B &mdash; Carrier Underwriting Book</h2>
+          <p class="card-desc">Licensed carrier holds 100% of statutory risk capital &amp; pays valid claims.</p>
+          <div class="meter-track">
+            <div class="meter-seg" id="m-loss" style="background:#ef4444;width:50%"></div>
+            <div class="meter-seg" id="m-comm" style="background:#38bdf8;width:20%"></div>
+            <div class="meter-seg" id="m-load" style="background:#94a3b8;width:15%"></div>
+            <div class="meter-seg" id="m-margin" style="background:#22c55e;width:15%"></div>
+          </div>
+          <div class="legend" style="margin-bottom:10px">
+            <span><span class="dot" style="background:#ef4444"></span>Claims (<span id="l-loss">50%</span>)</span>
+            <span><span class="dot" style="background:#38bdf8"></span>CryptoSure (<span id="l-comm">20%</span>)</span>
+            <span><span class="dot" style="background:#94a3b8"></span>Carrier Load (15%)</span>
+            <span><span class="dot" style="background:#22c55e"></span>Margin (<span id="l-margin">15%</span>)</span>
+          </div>
+          <table>
+            <tr><td>M24 Annualized Carrier GWP</td><td id="c-gwp">$949,400</td></tr>
+            <tr><td>24-Mo Total Earned Premium</td><td id="c-earned">$447,083</td></tr>
+            <tr><td>M24 Active Exposure Cap</td><td id="c-exp">$40,825,000</td></tr>
+            <tr><td><strong>Carrier Combined Ratio</strong></td><td id="c-comb"><strong>85.0%</strong></td></tr>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Checkpoint Summary (Months 0, 6, 12, 18, 24)</h2>
+          <p class="card-desc">Matching the exact monthly formulas in <code>CryptoSure_Financial_Model.xlsx</code>.</p>
+          <table>
+            <thead>
+              <tr><th>Month</th><th>Policies</th><th>API Rev</th><th>Comm Rev</th><th>Net CF</th><th>Cash</th></tr>
+            </thead>
+            <tbody id="tbl-checkpoints"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>The Three Assumptions This Model Rests On</h2>
+    <p class="card-desc">Simple sheet, honest uncertainty. Every assumption below is paired with the cheapest real-world test to prove or kill it.</p>
+    <div class="assump-grid">
+      <div class="assump-card">
+        <h3>1. Carrier Acceptance of ZK Underwriting</h3>
+        <p><strong>Assumption:</strong> A licensed carrier will write self-custody wallet coverage using ZK eligibility proofs without collecting raw holder identity or co-signing transactions.</p>
+        <p><strong>Why we're least sure:</strong> Incumbents either collect full dossiers (Evertas) or co-sign every tx (AnchorWatch). Zero carriers have signed yet.</p>
+        <p><strong>What breaks:</strong> Policy commission drops to $0 (try the <em>"Carrier Says No"</em> preset above). B2B Validation API (<code>PairReceipt</code>) must carry the company.</p>
+        <p><strong>Cheapest test:</strong> PA Keystone Smart Launch intake + 5 structured underwriter discovery calls using our live Midnight Preprod demo.</p>
+      </div>
+      <div class="assump-card">
+        <h3>2. Loss Ratio &le; 55% &amp; ~20% Commission</h3>
+        <p><strong>Assumption:</strong> Bounded, security-certified wallets produce a &le;50%&ndash;55% carrier loss ratio at ~2.2%&ndash;3.2% annual rates, supporting a 20% producer commission.</p>
+        <p><strong>Why we're least sure:</strong> Self-custody loss history is thin, correlated wallet bugs exist, and our rates are pre-actuarial placeholders.</p>
+        <p><strong>What breaks:</strong> At 70%+ loss ratio, Carrier Combined Ratio crosses 100% and the carrier pauses capacity or slashes commission to 12%&ndash;15%.</p>
+        <p><strong>Cheapest test:</strong> Outside ACAS/FCAS actuarial review + invite-only pilot capped at $500&ndash;$1,000 limits before unlocking business blocks.</p>
+      </div>
+      <div class="assump-card">
+        <h3>3. 9&ndash;12 Month Regulated Launch on ~$600k</h3>
+        <p><strong>Assumption:</strong> We raise ~$500k&ndash;$600k pre-seed and clear PA licensing, security audit, and carrier onboarding by Month 10.</p>
+        <p><strong>Why we're least sure:</strong> Today we have <strong>$0 dedicated cash</strong>, and insurance regulatory approvals routinely slip 6+ months.</p>
+        <p><strong>What breaks:</strong> Every 4-month slip adds ~$62k&ndash;$86k of pre-revenue burn, compressing runway and requiring B2B API fees to bridge.</p>
+        <p><strong>Cheapest test:</strong> File Pennsylvania's free Keystone Smart Launch preliminary inquiry first to lock role classification before spending six figures.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    CryptoSure &middot; EnterpriseZK Labs LLC (Pennsylvania) &middot; Build Club Week 6 Financial Model. Not an offer of insurance, rate filing, or actuarial opinion. Companion Excel workbook: <code>CryptoSure_Financial_Model.xlsx</code>.
+  </footer>
+</div>
+
+<script>
+const BASE_RETAIL = [0,0,0,0,0,0,0,0,0,0,25,50,80,110,140,175,210,245,280,315,345,370,390,410,430];
+const BASE_SMB    = [0,0,0,0,0,0,0,0,0,0, 2, 5,10, 20, 35, 50, 70, 95,120,145,170,195,220,245,270];
+const BASE_INST   = [0,0,0,0,0,0,0,0,0,0, 0, 0, 0,  3,  6, 10, 16, 24, 34, 46, 58, 70, 82, 94,105];
+const BASE_PART   = [0,0,0,0,0,0,1,2,2,3, 4, 5, 6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+const BASE_RPP    = [0,0,0,0,0,0,250,300,350,400,450,500,550,600,650,700,750,800,800,800,800,800,800,800,800];
+
+const fmtUSD = n => (n < 0 ? "-$" : "$") + Math.round(Math.abs(n)).toLocaleString("en-US");
+
+function milestoneCost(m, raise) {
+  if (raise === 0 || m === 0) return 0;
+  const scale = raise < 350000 ? 0.35 : 1.0; // lean bridge scopes legal/audit first
+  let c = 0;
+  if (m >= 1 && m <= 6) c += 100000 / 6;
+  if (m >= 2 && m <= 5) c += 45000 / 4;
+  if (m >= 4 && m <= 7) c += 60000 / 4;
+  if (m >= 3 && m <= 8) c += 25000 / 6;
+  if (m >= 5 && m <= 8) c += 20000 / 4;
+  return c * scale;
+}
+
+function fixedOpEx(m, raise, launchM) {
+  if (m === 0 || raise === 0) return 350;
+  if (raise < 350000) return 13500;
+  if (m < launchM) return 15500;
+  if (m < launchM + 6) return 21500;
+  return 25500;
+}
+
+function simulate() {
+  const raise   = Number(document.getElementById("s-raise").value);
+  const launchM = Number(document.getElementById("s-launch").value);
+  const lossR   = Number(document.getElementById("s-loss").value) / 100;
+  const commR   = Number(document.getElementById("s-comm").value) / 100;
+  const polMult = Number(document.getElementById("s-pol").value) / 100;
+  const apiMult = Number(document.getElementById("s-api").value) / 100;
+
+  document.getElementById("v-raise").textContent  = fmtUSD(raise);
+  document.getElementById("v-launch").textContent = "Month " + launchM;
+  document.getElementById("v-loss").textContent   = Math.round(lossR * 100) + "%";
+  document.getElementById("v-comm").textContent   = Math.round(commR * 100) + "%";
+  document.getElementById("v-pol").textContent    = Math.round(polMult * 100) + "%";
+  document.getElementById("v-api").textContent    = Math.round(apiMult * 100) + "%";
+
+  const shift = launchM - 10;
+  const rows = [];
+  let cash = 0;
+  let prevPol = 0;
+  let firstBE = null;
+  let cashOutM = null;
+  let trough = Infinity;
+  let totEarned = 0;
+
+  for (let m = 0; m <= 24; m++) {
+    const srcIdx = m - shift;
+    const polActive = (raise === 0 || srcIdx < 10 || srcIdx > 24) ? 0 : 1;
+    const rPol = polActive ? Math.round(BASE_RETAIL[srcIdx] * polMult) : 0;
+    const sPol = polActive ? Math.round(BASE_SMB[srcIdx] * polMult) : 0;
+    const iPol = polActive ? Math.round(BASE_INST[srcIdx] * polMult) : 0;
+    const totPol = rPol + sPol + iPol;
+    const newPol = Math.max(0, totPol - prevPol);
+    prevPol = totPol;
+
+    const partners = (raise === 0) ? 0 : Math.round(BASE_PART[m] * apiMult);
+    const receipts = partners * BASE_RPP[m];
+
+    const earnedGWP = (rPol * 80 + sPol * 1250 + iPol * 5500) / 12;
+    const exposure  = rPol * 2500 + sPol * 50000 + iPol * 250000;
+    totEarned += earnedGWP;
+
+    const commRev = earnedGWP * commR;
+    const apiRev  = partners * 750 + receipts * 1.00;
+    const totRev  = commRev + apiRev;
+
+    const cogs = newPol * 12 + receipts * 0.25;
+    const gp   = totRev - cogs;
+    const opex = milestoneCost(m, raise) + fixedOpEx(m, raise, launchM);
+    const netCF = gp - opex;
+    const fin = (m === 1) ? raise : 0;
+    cash = (m === 0) ? 0 : cash + netCF + fin;
+
+    if (m >= 1) {
+      if (cash < trough) trough = cash;
+      if (firstBE === null && netCF >= 0 && raise > 0) firstBE = m;
+      if (cashOutM === null && cash < 0) cashOutM = m;
+    }
+
+    rows.push({ m, totPol, partners, earnedGWP, exposure, commRev, apiRev, totRev, totalCost: cogs + opex, netCF, cash });
+  }
+
+  const m24 = rows[24];
+  const combRatio = lossR + commR + 0.15;
+  const carMargin = 1 - combRatio;
+
+  // Update KPIs
+  document.getElementById("k-cash").textContent = fmtUSD(raise);
+  document.getElementById("k-cash-sub").textContent = raise === 0 ? "Bootstrapped ($350/mo out-of-pocket)" : "Funds company ops — NOT claims";
+
+  const beEl = document.getElementById("k-be");
+  if (raise === 0) {
+    beEl.textContent = "Pre-Launch";
+    beEl.className = "kpi-val warn";
+    document.getElementById("k-be-sub").textContent = "0 policies allowed without license";
+  } else if (firstBE !== null) {
+    beEl.textContent = "Month " + firstBE;
+    beEl.className = "kpi-val good";
+    document.getElementById("k-be-sub").textContent = cashOutM ? "Warning: dips below $0 at M" + cashOutM : "Reaches monthly profit cleanly";
+  } else {
+    beEl.textContent = "Beyond M24";
+    beEl.className = "kpi-val bad";
+    document.getElementById("k-be-sub").textContent = cashOutM ? "Cash runs out at Month " + cashOutM : "Still burning at Month 24";
+  }
+
+  const trEl = document.getElementById("k-trough");
+  trEl.textContent = raise === 0 ? "$0" : fmtUSD(trough);
+  trEl.className = "kpi-val " + (raise === 0 ? "warn" : trough >= 50000 ? "good" : trough >= 0 ? "warn" : "bad");
+  document.getElementById("k-trough-sub").textContent = raise === 0 ? "Founder pays ~$350/mo out-of-pocket" : (trough < 0 ? "Funding gap before break-even" : "Lowest cash point across M1–M24");
+
+  document.getElementById("k-arr").textContent = fmtUSD(m24.totRev * 12);
+  const commShare = m24.totRev > 0 ? Math.round((m24.commRev / m24.totRev) * 100) : 0;
+  const apiShare = m24.totRev > 0 ? 100 - commShare : 0;
+  document.getElementById("k-arr-sub").textContent = m24.totRev > 0 ? `${commShare}% Policy Comm · ${apiShare}% Validation API` : "No commercial revenue in Phase 0";
+
+  const combEl = document.getElementById("k-comb");
+  combEl.textContent = (combRatio * 100).toFixed(1) + "%";
+  combEl.className = "kpi-val " + (combRatio <= 0.90 ? "good" : combRatio < 1.0 ? "warn" : "bad");
+  document.getElementById("k-comb-sub").textContent = combRatio >= 1.0 ? "UNPROFITABLE PAPER — carrier pauses" : "Ledger B (<100% = carrier profitable)";
+
+  // Carrier meter
+  const scaleW = Math.max(1, combRatio);
+  document.getElementById("m-loss").style.width   = (lossR / scaleW * 100) + "%";
+  document.getElementById("m-comm").style.width   = (commR / scaleW * 100) + "%";
+  document.getElementById("m-load").style.width   = (0.15 / scaleW * 100) + "%";
+  document.getElementById("m-margin").style.width = (Math.max(0, carMargin) / scaleW * 100) + "%";
+  document.getElementById("l-loss").textContent   = Math.round(lossR * 100) + "%";
+  document.getElementById("l-comm").textContent   = Math.round(commR * 100) + "%";
+  document.getElementById("l-margin").textContent = (carMargin * 100).toFixed(1) + "%";
+
+  document.getElementById("c-gwp").textContent    = fmtUSD(m24.earnedGWP * 12);
+  document.getElementById("c-earned").textContent = fmtUSD(totEarned);
+  document.getElementById("c-exp").textContent    = fmtUSD(m24.exposure);
+  document.getElementById("c-comb").innerHTML     = `<strong class="${combRatio >= 1 ? 'bad' : combRatio <= 0.9 ? 'good' : 'warn'}">${(combRatio * 100).toFixed(1)}%</strong>`;
+
+  // Checkpoints table
+  const tbody = document.getElementById("tbl-checkpoints");
+  tbody.innerHTML = [0, 6, 12, 18, 24].map(m => {
+    const r = rows[m];
+    const cfCls = r.netCF >= 0 ? "good" : "warn";
+    const cCls  = r.cash < 0 ? "bad" : "";
+    return `<tr>
+      <td><strong>M${m}${m===0?" (Now)":""}</strong></td>
+      <td>${r.totPol.toLocaleString()}</td>
+      <td>${fmtUSD(r.apiRev)}</td>
+      <td>${fmtUSD(r.commRev)}</td>
+      <td class="${cfCls}">${fmtUSD(r.netCF)}</td>
+      <td class="${cCls}"><strong>${fmtUSD(r.cash)}</strong></td>
+    </tr>`;
+  }).join("");
+
+  drawChart(rows);
+}
+
+function drawChart(rows) {
+  const svg = document.getElementById("chart-cash");
+  const W = 740, H = 240, padL = 62, padR = 56, padT = 18, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const cashVals = rows.map(r => r.cash);
+  const minC = Math.min(0, ...cashVals);
+  const maxC = Math.max(100000, ...cashVals);
+  const maxFlow = Math.max(30000, ...rows.map(r => Math.max(r.totRev, r.totalCost)));
+
+  const x = m => padL + (m / 24) * plotW;
+  const yC = v => padT + plotH - ((v - minC) / (maxC - minC)) * plotH;
+  const yF = v => padT + plotH - (v / maxFlow) * plotH;
+
+  const zeroY = yC(0);
+  const pathOf = (arr, yFn) => arr.map((r, i) => (i === 0 ? "M" : "L") + x(r.m).toFixed(1) + "," + yFn(r).toFixed(1)).join(" ");
+
+  let grid = "";
+  for (let i = 0; i <= 4; i++) {
+    const yy = padT + (plotH * i) / 4;
+    const cLbl = fmtUSD(maxC - ((maxC - minC) * i) / 4);
+    const fLbl = fmtUSD(maxFlow - (maxFlow * i) / 4);
+    grid += `<line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="#233350" stroke-dasharray="3,3" />`;
+    grid += `<text x="${padL - 8}" y="${yy + 4}" fill="#93a4c3" font-size="10" text-anchor="end">${cLbl}</text>`;
+    grid += `<text x="${W - padR + 8}" y="${yy + 4}" fill="#93a4c3" font-size="10" text-anchor="start">${fLbl}</text>`;
+  }
+  for (let m = 0; m <= 24; m += 4) {
+    grid += `<text x="${x(m)}" y="${H - 8}" fill="#93a4c3" font-size="10" text-anchor="middle">M${m}</text>`;
+  }
+
+  const cashPath = pathOf(rows, r => yC(r.cash));
+  const revPath  = pathOf(rows, r => yF(r.totRev));
+  const costPath = pathOf(rows, r => yF(r.totalCost));
+
+  svg.innerHTML = `
+    ${grid}
+    <line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#ef4444" stroke-opacity="0.55" stroke-width="1.2" />
+    <path d="${cashPath}" fill="none" stroke="#38bdf8" stroke-width="2.6" />
+    <path d="${costPath}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5,4" />
+    <path d="${revPath}"  fill="none" stroke="#22c55e" stroke-width="2.3" />
+  `;
+}
+
+const PRESETS = {
+  today:     { raise: 0,      launch: 10, loss: 50, comm: 20, pol: 100, api: 100 },
+  lean:      { raise: 250000, launch: 14, loss: 50, comm: 15, pol: 0,   api: 55  },
+  base:      { raise: 600000, launch: 10, loss: 50, comm: 20, pol: 100, api: 100 },
+  nocarrier: { raise: 600000, launch: 10, loss: 50, comm: 20, pol: 0,   api: 100 },
+  stress:    { raise: 600000, launch: 14, loss: 72, comm: 15, pol: 55,  api: 65  },
+};
+
+document.querySelectorAll(".preset-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const p = PRESETS[btn.dataset.preset];
+    document.getElementById("s-raise").value  = p.raise;
+    document.getElementById("s-launch").value = p.launch;
+    document.getElementById("s-loss").value   = p.loss;
+    document.getElementById("s-comm").value   = p.comm;
+    document.getElementById("s-pol").value    = p.pol;
+    document.getElementById("s-api").value    = p.api;
+    simulate();
+  });
+});
+
+["s-raise","s-launch","s-loss","s-comm","s-pol","s-api"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => {
+    document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+    simulate();
+  });
+});
+
+simulate();
+</script>
+</body>
+</html>
