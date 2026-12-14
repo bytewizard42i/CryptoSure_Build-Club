@@ -146,6 +146,28 @@
       "region": "REGION-A",
       "identityLevel": 1,
       "educationLevel": 1
+    },
+    {
+      "id": "nightowl-data-systems",
+      "wallet": {
+        "chain": "midnight-preprod",
+        "address": "mn_addr_preprod1ag8v80e337q02ucmthdsq8r4d5f8myedzsggg7gl6l2w8ml4wd8s4fe4cz"
+      },
+      "screening": "clean",
+      "region": "REGION-A",
+      "identityLevel": 2,
+      "educationLevel": 2
+    },
+    {
+      "id": "quarry-street-exchange",
+      "wallet": {
+        "chain": "midnight-preprod",
+        "address": "mn_addr_preprod1294hc8t08ccsn9z7r8y5gkaamy0pe8pawsp5fs3crv7cth4v30csvwzvma"
+      },
+      "screening": "clean",
+      "region": "REGION-A",
+      "identityLevel": 2,
+      "educationLevel": 2
     }
   ],
   "listedWallets": [

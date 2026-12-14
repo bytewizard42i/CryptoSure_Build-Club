@@ -17,7 +17,16 @@
   "coverClasses": {
     "_comment": "cover class -> the clearance profile a wallet must hold before a policy of that class can be bound to it.",
     "cover-standard": "standard",
-    "cover-enhanced": "enhanced"
+    "cover-enhanced": "enhanced",
+    "cover-500": "basic",
+    "cover-1k": "basic",
+    "cover-5k": "standard",
+    "cover-10k": "enhanced",
+    "cover-biz-10k": "standard",
+    "cover-biz-20k": "standard",
+    "cover-biz-50k": "standard",
+    "cover-biz-100k": "enhanced",
+    "cover-biz-1m": "enhanced"
   },
   "pairCheckProfile": "basic",
   "allowedRegions": ["REGION-A", "REGION-B"]

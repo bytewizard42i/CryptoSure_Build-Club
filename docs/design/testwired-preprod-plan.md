@@ -38,8 +38,8 @@ Step 1 of Client Onboarding offers four pre-selected Test-Town personas with Mid
 |---|---|---|---|---|
 | **1 — Male (Individual)** | `theo-brandt` — **Theo Brandt** | Individual self-custody | `$500 · $1k · $5k · $10k` | Existing subject; gen-2 Preprod binding confirmed at block `3,778,663`, proven at `3,778,667` |
 | **2 — Female (Individual)** | `mei-lin-zhao` — **Mei-Lin Zhao** | Individual self-custody | `$500 · $1k · $5k · $10k` | Existing subject (identity 2 / education 2); Preprod clearance & binding to be recorded |
-| **3 — Business (Treasury)** | `keystone-foundry` — **Keystone Foundry LLC** | Business holding crypto assets | `$10k · $20k · $50k · $100k · $1M` | New fictional test-town subject (identity 2 / education 2); Preprod clearance & binding to be recorded |
-| **4 — Exchange (Custody)** | `harborline-exchange` — **Harborline Custody Exchange** | Exchange custodying user crypto | `$10k · $20k · $50k · $100k · $1M` | New fictional test-town subject (identity 2 / education 2); Preprod clearance & binding to be recorded |
+| **3 — Business (Treasury)** | `nightowl-data-systems` — **Nightowl Data Systems** | Business holding crypto assets (`PA-C-0600005`) | `$10k · $20k · $50k · $100k · $1M` | Official TestTown business (identity 2 / education 2); Preprod clearance & binding to be recorded |
+| **4 — Exchange (Custody)** | `quarry-street-exchange` — **Quarry Street Exchange** | Exchange custodying user crypto (`PA-C-0600020`) | `$10k · $20k · $50k · $100k · $1M` | Official TestTown exchange (identity 2 / education 2); Preprod clearance & binding to be recorded |
 
 ---
 
@@ -71,5 +71,34 @@ Step 1 of Client Onboarding offers four pre-selected Test-Town personas with Mid
 1. **Public repo unit & deploy tests:** Update `config/program.json`, `fixtures/mock-subjects.json`, and step-list assertions; verify all protocol tests (`134+`) and deploy tooling tests (`67+`) pass.
 2. **Live Midnight Preprod wiring (Docker + `cryptosure-proof-server` on port `6300`):**
    - Run `npm run deploy -- --network preprod` to submit only the 9 new `define_cover_class` transactions on active gen-2 `PolicyBinder` (`ce9bf04a…`) and record them in `deploy/deployments/preprod.json`.
-   - Run Preprod clearances & policy bindings for `mei-lin-zhao`, `keystone-foundry`, and `harborline-exchange` (`theo-brandt` is already bound and proven in gen-2), recording confirmed tx hashes and block heights.
+   - Run Preprod clearances & policy bindings for `mei-lin-zhao`, `nightowl-data-systems`, and `quarry-street-exchange` (`theo-brandt` is already bound and proven in gen-2), recording confirmed tx hashes and block heights.
 3. **Frontend verification:** Run `npm run verify:mode-parity` in `frontend-demoland` (`test` + `build:demo` + `build:testwired` + `build:real`) and `npm test && npm run build` in `frontend-landing`.
+
+---
+
+## 5. Confirmed Midnight Preprod Execution Record (Dec 14, 2026)
+
+All 9 new cover classes and all 4 TestTown DIDz persona bindings are confirmed on active Gen-2 `PolicyBinder` (`ce9bf04ac69c3e5d6441cda2b889f3c4fe8451bbed27d6f5916c72ee9ead733d`), with zero redeploy and zero disruption to existing bindings:
+
+### Cover Classes Defined on Gen-2 `PolicyBinder`
+| Cover Class | Limit | Required Profile | Block | Tx Hash Prefix |
+|---|---|---|---|---|
+| `cover-500` | $500 | `basic` | 3,837,502 | `0028310dc2fb…` |
+| `cover-1k` | $1,000 | `basic` | 3,837,506 | `00846f4a146e…` |
+| `cover-5k` | $5,000 | `standard` | 3,837,510 | `00b27494d2ef…` |
+| `cover-10k` | $10,000 | `enhanced` | 3,837,514 | `00003aa5a3e1…` |
+| `cover-biz-10k` | $10,000 | `standard` | 3,837,518 | `000873f4f6a9…` |
+| `cover-biz-20k` | $20,000 | `standard` | 3,837,522 | `002e434227f7…` |
+| `cover-biz-50k` | $50,000 | `standard` | 3,837,526 | `00eab3834712…` |
+| `cover-biz-100k` | $100,000 | `enhanced` | 3,837,529 | `00c77067eb65…` |
+| `cover-biz-1m` | $1,000,000 | `enhanced` | 3,837,533 | `003b449e664b…` |
+
+### Confirmed Gen-2 Bindings Across All 4 TestTown DIDz Personas
+| Persona | Role | Cover Class Bound | Bind Block | Proof Block | Ledger Count |
+|---|---|---|---|---|---|
+| `theo-brandt` | Individual (Male) | `cover-standard` | 3,778,663 | 3,778,667 | #1 |
+| `mei-lin-zhao` | Individual (Female) | `cover-5k` | 3,837,593 | 3,837,597 | #2 |
+| `nightowl-data-systems` | Business (`PA-C-0600005`) | `cover-biz-50k` | 3,837,652 | 3,837,657 | #3 |
+| `quarry-street-exchange` | Exchange (`PA-C-0600020`)* | `cover-biz-1m` | 3,837,713 | 3,837,717 | #4 |
+
+*\*Note: `quarry-street-exchange` uses its primary TestTown Preprod treasury signer wallet for this demo anchor; full 2-of-3 multi-signature custody remains a future contract milestone. Pre-licensing TestWired build — no insurance is offered or sold.*

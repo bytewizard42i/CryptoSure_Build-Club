@@ -44,7 +44,7 @@ test('every compiled contract loads with witnesses attached and exposes derive_r
   await assert.rejects(() => loadCompiledContract('NoSuchContract'), TypeError);
 });
 
-test('the wiring plan has the same 19 steps as protocol/program.mjs, with unique stable ids', async () => {
+test('the wiring plan has the same steps as protocol/program.mjs, with unique stable ids', async () => {
   const roleKeys = createDemoRoleKeys();
   const steps = listWiringSteps(programConfig, { roleKeyOf: await createRoleKeyFunction(), operators: roleKeys.operators });
   const stepIds = steps.map((step) => step.id);
@@ -58,7 +58,12 @@ test('the wiring plan has the same 19 steps as protocol/program.mjs, with unique
     'define-profile:basic', 'define-profile:standard', 'define-profile:enhanced',
     'add-allowed-region:REGION-A', 'add-allowed-region:REGION-B',
     'set-clearance-registry:PolicyBinder', 'set-clearance-registry:PairReceipt',
-    'define-cover-class:cover-standard', 'define-cover-class:cover-enhanced'
+    'define-cover-class:cover-standard', 'define-cover-class:cover-enhanced',
+    'define-cover-class:cover-500', 'define-cover-class:cover-1k',
+    'define-cover-class:cover-5k', 'define-cover-class:cover-10k',
+    'define-cover-class:cover-biz-10k', 'define-cover-class:cover-biz-20k',
+    'define-cover-class:cover-biz-50k', 'define-cover-class:cover-biz-100k',
+    'define-cover-class:cover-biz-1m'
   ]);
   // Every step names a circuit that really has proving keys.
   for (const step of steps) {

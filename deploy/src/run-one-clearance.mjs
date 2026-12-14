@@ -53,7 +53,7 @@ import { createDemoWalletSigner } from '../../protocol/wallet-signatures.mjs';
 import { bytesToHex } from '../../protocol/encoding.mjs';
 
 const DEMO_POLICY_TERMS = { note: 'Placeholder terms for the demo. Not an offer of insurance.' };
-const COVER_CLASS_TO_BIND = 'cover-standard';
+const DEFAULT_COVER_CLASS_TO_BIND = 'cover-standard';
 
 const readJson = (relativePath) => JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, relativePath), 'utf8'));
 const asDate = (unixSeconds) => new Date(unixSeconds * 1000).toISOString().replace('.000Z', 'Z');
@@ -87,7 +87,14 @@ async function clearForProfile({ program, providers, holder, walletSigner, profi
 
 async function main() {
   const alsoBindPolicy = process.argv.includes('--bind-policy');
-  const alsoStandard = process.argv.includes('--standard') || alsoBindPolicy;
+  const coverClassToBind = commandLineValue('--cover-class', DEFAULT_COVER_CLASS_TO_BIND);
+  const programConfig = readJson('config/program.json');
+  const requiredProfileForClass = alsoBindPolicy ? programConfig.coverClasses[coverClassToBind] : null;
+  if (alsoBindPolicy && !requiredProfileForClass) {
+    throw new Error(`Unknown --cover-class "${coverClassToBind}". Known: ${Object.keys(programConfig.coverClasses).filter((k) => !k.startsWith('_')).join(', ')}.`);
+  }
+  const alsoEnhanced = process.argv.includes('--enhanced') || requiredProfileForClass === 'enhanced';
+  const alsoStandard = process.argv.includes('--standard') || alsoEnhanced || requiredProfileForClass === 'standard';
   const subjectId = commandLineValue('--subject', 'bonnie-lachance');
 
   const fixture = readJson('fixtures/mock-subjects.json');
@@ -101,7 +108,7 @@ async function main() {
   try {
     const record = readDeploymentRecord(session.network.name);
     if (record === null) throw new Error(`Nothing is deployed on "${session.network.name}" yet. Next step: npm run deploy`);
-    const program = await loadDeployedProgram({ chain: session.chain, record, programConfig: readJson('config/program.json'), roleKeys: readRoleKeysForNetwork(session.network) });
+    const program = await loadDeployedProgram({ chain: session.chain, record, programConfig, roleKeys: readRoleKeysForNetwork(session.network) });
     console.log(`Program found on ${session.network.name}: ClearanceRegistry at ${program.addresses.ClearanceRegistry}`);
 
     // On a public network the holder's secrets come from a kit file outside
@@ -131,9 +138,17 @@ async function main() {
       }
     }
 
+    if (alsoEnhanced) {
+      const enhanced = await clearForProfile({ program, providers, holder, walletSigner, profileName: 'enhanced' });
+      if (enhanced.status !== 'clear') {
+        process.exitCode = 1;
+        return;
+      }
+    }
+
     if (alsoBindPolicy) {
-      console.log(`\nBinding a "${COVER_CLASS_TO_BIND}" policy to ${holder.subjectId}:`);
-      const binding = await bindPolicy(program, providers, holder, { coverClass: COVER_CLASS_TO_BIND, policyTerms: DEMO_POLICY_TERMS, walletSigner });
+      console.log(`\nBinding a "${coverClassToBind}" policy to ${holder.subjectId}:`);
+      const binding = await bindPolicy(program, providers, holder, { coverClass: coverClassToBind, policyTerms: DEMO_POLICY_TERMS, walletSigner });
       for (const step of binding.steps) console.log(`    ${step.passed ? 'ok ' : 'NO '} ${step.step}: ${step.detail}`);
       console.log(`  RESULT: ${binding.bound ? `BOUND (policy reference ${binding.receipt.policyRef}, bindings on ledger: ${binding.receipt.totalBindingsOnLedger})` : `NOT BOUND, stopped at ${binding.stoppedAt}`}`);
       if (binding.bound && holderKit !== null) {
