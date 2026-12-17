@@ -1,6 +1,6 @@
 # TxPipe Thoth Oracle Attestations — Integration Notes for CryptoSure
 
-Design note, 17 December 2026. Status: **architectural evaluation, not yet implemented.** Reference implementation reviewed: TxPipe's [Thoth](https://github.com/txpipe-shop/thoth) N-of-M zkTLS attestation SDK as demonstrated in [`bytewizard42i/oracle-test-johns-copy`](https://github.com/bytewizard42i/oracle-test-johns-copy) (Compact compiler `0.36.1`).
+Design note, 17 December 2026. Status: **architectural evaluation, not yet implemented.** Reference implementation reviewed: TxPipe's [Thoth](https://github.com/txpipe/thoth) N-of-M zkTLS attestation SDK as demonstrated in [`bytewizard42i/oracle-test-johns-copy`](https://github.com/bytewizard42i/oracle-test-johns-copy) (Compact compiler `0.36.1`).
 
 This note examines where N-of-M zkTLS oracle attestations fit CryptoSure's public Gen-2 Midnight protocol (`BanListCheck`, `RegionCheck`, `IdentityCheck`, `EducationCheck`, `WalletControlCheck`, `ClearanceRegistry`, `PolicyBinder`, `PairReceipt`) — and where they should *not* be used.
 
@@ -90,5 +90,6 @@ A minimal, low-risk pilot that validates Thoth end-to-end against CryptoSure's l
 ## Sources
 
 - Reference demo reviewed: [`bytewizard42i/oracle-test-johns-copy`](https://github.com/bytewizard42i/oracle-test-johns-copy) (`README.md`, `contract/src/thoth/attestation.compact`, `contract/src/thoth/attestor_registry.compact`, `contract/src/p2p_lending.compact`, `contract/src/lending.ts`, `contract/src/attest.ts`, `network/attestors.ts`)
-- Upstream SDK: [TxPipe Thoth](https://github.com/txpipe-shop/thoth)
+- Upstream SDK: [TxPipe Thoth](https://github.com/txpipe/thoth) (Apache-2.0; formerly published under `txpipe-shop/thoth`)
+- Fork for review: [`bytewizard42i/thoth-johns-copy`](https://github.com/bytewizard42i/thoth-johns-copy)
 - CryptoSure Gen-2 public contracts: `contracts/lib/Pass.compact`, `contracts/ClearanceRegistry.compact`, `contracts/PolicyBinder.compact`, `contracts/checks/BanListCheck.compact`, `contracts/checks/IdentityCheck.compact`, `contracts/checks/RegionCheck.compact`, `contracts/checks/WalletControlCheck.compact`
