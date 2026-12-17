@@ -73,7 +73,7 @@ Beyond initial wallet clearance, several insurance lifecycle questions depend on
 4. **Operational constraints to plan around:**
    - **Compiler parity:** Both CryptoSure's Preprod contracts and `oracle-test-johns-copy` target **Compact `0.36.1`** (Ledger 9), so there is no compiler conflict.
    - **Two-transaction flow:** `submitClaim` + `openClaim` adds an extra transaction per external fact in exchange for manageable proving-key size (~4 GB proof-server RAM).
-   - **Node-side client & source install:** Thoth's client currently runs in Node (not browser-native yet) and installs from source (`setup:thoth`) rather than npm. This fits server-assisted / operator-assisted workflows today; pure browser-side zkFetch proving would require client-side support later.
+   - **Node-side client & upstream maturity:** Thoth's zkTLS client runs in Node (not browser-native yet), fitting server-assisted / collector workflows today. Current upstream packages are published on npm (`@txpipe/thoth-*@0.2.0`; the older `oracle-test` demo built from source). Per upstream's README, Thoth is **in development, unaudited, has known security issues, and its claim format may still change** — it is suitable for Preprod prototyping, not protecting real value.
 
 ---
 
@@ -86,6 +86,62 @@ A minimal, low-risk pilot that validates Thoth end-to-end against CryptoSure's l
 3. Deploy the contract to Preprod and plug it into an open slot (**slot 6 or 7**) on the live `ClearanceRegistry` via `register_check`, proving that a 2-of-3 zkTLS attestation can flow all the way into `grant_clearance` and `PolicyBinder.bind_policy` unchanged.
 
 ---
+
+## 5. Check Slots and the Real-vs-Mock Boundary
+
+### 5.1 What a slot is
+
+`ClearanceRegistry` holds a table of eight numbered slots (`0..7`). Each slot
+stores the address of one check contract, and the registry asks every check
+the same witness-free question:
+
+```
+require_pass(ticket: Bytes<32>, min_level: Uint<8>): Uint<64>   // returns pass expiry
+```
+
+A clearance profile is an eight-entry list of minimum levels, one per slot,
+where `0` means "not required". The registry attaches no meaning to the slot
+numbers; `config/program.json` is where a program decides what lives where.
+The admin can plug a new check into an empty slot, or repoint an occupied
+slot at a replacement contract, with `register_check(slot, contract)` and
+without redeploying `ClearanceRegistry`, `PolicyBinder` or `PairReceipt`.
+
+| Slot | Check contract (Preprod) | Fact proven | Evidence model today |
+|---|---|---|---|
+| 0 | `BanListCheck` | Not on the sanctions / denylist | One operator inserts a Merkle leaf |
+| 1 | `RegionCheck` | In an allowed region | One operator inserts a Merkle leaf |
+| 2 | `IdentityCheck` | Identity verified (level 1 or 2) | One operator inserts a Merkle leaf |
+| 3 | `EducationCheck` | Security education (level 1 or 2) | One operator inserts a Merkle leaf |
+| 4 | `WalletControlCheck` | Holder controls the wallet | One operator inserts a Merkle leaf |
+| 5 | empty (reserved for a record check) | - | - |
+| 6 | empty - proposed `ThothBanListCheck` pilot | Not on the denylist, 2-of-3 zkTLS attested | Thoth attestor signatures verified in-circuit |
+| 7 | empty | - | - |
+
+Pinning the pilot to slot 6 lets the attested check run beside the existing
+operator-attested slot 0. Once the pilot is stable, slot 0 can be repointed at
+the same contract and slot 6 released.
+
+### 5.2 What the pilot makes real, and what stays simulated
+
+The Thoth pilot replaces one evidence path end to end: an HTTPS screening
+response is fetched over zkTLS by independent witnesses, two of three
+attestors sign the resulting claim, and the check contract verifies those
+signatures on chain before stamping a standard `PassRecord`. Everything
+downstream (`ClearanceRegistry`, `PolicyBinder`, `PairReceipt`) consumes that
+pass unchanged.
+
+What the pilot does **not** make real, and why:
+
+| Piece | Status after the pilot | Reason |
+|---|---|---|
+| Identity, age and residence verdicts | Simulated | Needs a licensed verification vendor; raw identity documents must never pass through a zkFetch policy, only the vendor's verdict fields |
+| Criminal-record screens (slot 5) | Simulated, slot undeployed | Needs a licensed background-check vendor and a `RecordCheck` contract |
+| Biometric liveness | Simulated | Belongs inside the identity vendor's flow, not in the dApp |
+| Education check (slot 3) | Contract live, issuer simulated | No learning-platform endpoint wired yet |
+| The screening endpoint itself | Fixture server in local tests; a public HTTPS source on Preprod | Keeps CI offline and free; a commercial screening API is a key swap, not a code change |
+| Any real-value use | Out of scope | Thoth is unaudited and in development; see section 3 |
+
+Every simulated step in the demonstration remains labelled as such.
 
 ## Sources
 
