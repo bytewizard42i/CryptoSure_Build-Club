@@ -1,0 +1,17 @@
+{
+  "name": "@cryptosure/thoth-slot6",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Slot-6 ThothBanListCheck Compact contract, browser-safe witness types, and #304 static vault-write guard (Apache-2.0 compatible; no AGPL zk-tls dependency).",
+  "scripts": {
+    "check:vault-writes": "node scripts/check-vault-writes.mjs",
+    "compact:no-zk": "COMPACT_PATH=node_modules/@txpipe/thoth-contracts:../../contracts/lib compact compile +0.36.1 --skip-zk contracts/ThothBanListCheck.compact artifacts/thoth_ban_list_check",
+    "compact": "COMPACT_PATH=node_modules/@txpipe/thoth-contracts:../../contracts/lib compact compile +0.36.1 contracts/ThothBanListCheck.compact artifacts/thoth_ban_list_check"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.21.0",
+    "@txpipe/thoth-contracts": "0.2.0",
+    "@txpipe/thoth-core": "0.2.0"
+  }
+}

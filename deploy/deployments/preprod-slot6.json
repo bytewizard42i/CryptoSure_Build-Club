@@ -1,0 +1,174 @@
+{
+  "schema": "cryptosure:thoth-slot6-deployment:v1",
+  "network": "preprod",
+  "deployerAddress": "mn_addr_preprod17jsz4gpr2t3qsw3nmw2hert4tc0ltu84d86lnc45rjgv4cp8muwsxplsm2",
+  "clearanceRegistryAddress": "ccb9975260080fa6721c34a7449071dbd12456080926ab4696379ba2d9d0ceb6",
+  "targetSlot": 6,
+  "versions": {
+    "compactCompiler": "0.36.1",
+    "compilerCommit": "7fa3a117c5e7efe9d2c51da04263e5f0b3509144",
+    "proofServer": "9.0.2",
+    "proofServerImage": "midnightntwrk/proof-server:9.0.2@sha256:787ef99db4b4706eb14d94ad389ca45f1c09bcdf740afecb01899bfbda63dc64",
+    "thothContracts": "0.2.0",
+    "packages": {
+      "@midnight-ntwrk/compact-js": "3.0.2",
+      "@midnight-ntwrk/compact-runtime": "0.21.0",
+      "@midnight-ntwrk/midnight-js": "5.0.1",
+      "@midnight-ntwrk/midnight-js-bundled-contract-module-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-contracts": "5.0.1",
+      "@midnight-ntwrk/midnight-js-http-client-proof-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-indexer-public-data-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-level-private-state-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-node-zk-config-provider": "5.0.1",
+      "@midnight-ntwrk/midnight-js-types": "5.0.1",
+      "@midnight-ntwrk/midnight-js-utils": "5.0.1",
+      "@midnightntwrk/dapp-connector-api": "4.1.0",
+      "@midnightntwrk/ledger-v9": "1.0.2",
+      "@midnightntwrk/wallet-sdk": "2.0.1"
+    }
+  },
+  "maintenanceAuthority": {
+    "source": "external-file",
+    "verifyingKey": "dd43142faef10f838adc58ef548b4402892ef208a9f93c98afa877ad8cbcce07"
+  },
+  "seals": {
+    "appIdLabel": "cryptosure:thoth:ban-list:preprod:v1",
+    "appIdHex": "b0a38c9b31ade784248484705636f4372b1d336f2b631a23ab81aeceff45eabc",
+    "screeningPolicyHashLabel": "cryptosure:thoth:policy:screening-v1",
+    "screeningPolicyHashHex": "7b8120eb86549062796f7bfa41a114557871ce4cb4ec7e1a11baea07edf67b28",
+    "freshnessWindow": 3600,
+    "maxWindow": 300,
+    "attestorPubkeys": [
+      {
+        "slot": 0,
+        "label": "cryptosure-preprod-attestor-0",
+        "x": "19345423932935137382923287327898703158836188762291937594080238191753143557027",
+        "y": "36288242639549275206732932378680620895483265987287408916020943393575311757039"
+      },
+      {
+        "slot": 1,
+        "label": "cryptosure-preprod-attestor-1",
+        "x": "39399656462269308074507652902507929632578501317573488968566681177379586394979",
+        "y": "48981497071026959914164816137163923808903049595197734904117046150069248341635"
+      },
+      {
+        "slot": 2,
+        "label": "cryptosure-preprod-attestor-2",
+        "x": "20818600202448414143975437308620374437902640776752333090466414749071660160996",
+        "y": "26976755287145756016160980531631743196762107593142992442335815247291820839382"
+      }
+    ]
+  },
+  "contracts": {
+    "ThothBanListCheck": {
+      "address": "975def0d8e85380094167d4671aa0150bb64d1a0d44fcc5c41117c8f0eb9e941",
+      "deployTransactionId": "0025422dbe9ba2702971cc98e162b935abf16dd16c0c3b82b81ace4f90a3b2a3ae",
+      "blockHeight": 3884441,
+      "deployedAt": "2026-12-17T22:05:44.479Z",
+      "maintenanceVerifyingKey": "dd43142faef10f838adc58ef548b4402892ef208a9f93c98afa877ad8cbcce07",
+      "manifestSha256": "8458539f973ce1b9ffb368708b11dd087cb26979473ebd7ebf6d23be8f83bcec",
+      "verifierKeySha256": {
+        "prove_not_listed": "c380765177aa8010cacd58488d2d5ee25f40719775699d78320d2315a6af43e3",
+        "require_pass": "d155da1ac2664c6d85eefcc0bbfa59bbbffd4ad5b8d6aaf1b5f3e71e53d6f3e3",
+        "revoke_pass": "281b96f84fee4130c2e9ba677812df00e53be8a83dfda6c9864a00c1f4558b9c",
+        "set_admin": "de26f3de547c53862a5eedfe059beefa73ea178aaa417e9bd4f9b331444250b6",
+        "set_min_list_version": "d1a437628d18c1bb2a6bc4770e4c7077f91cf2487058e150d265cc7c6ea52be7",
+        "set_shelf_life": "43cb046911e245d00faafeaded6af3c3720f1fd6440d1f1f669ac557e8084fd1",
+        "submit_screening_claim": "8c0ae4348bad732cce03823354c57f9c5d39ba5549dbff2066470178eb8452e7"
+      }
+    }
+  },
+  "wiringSteps": {
+    "set-min-list-version:1": {
+      "contract": "ThothBanListCheck",
+      "circuit": "set_min_list_version",
+      "transactionId": "00cf57754e92b390251dfcaa050f25778e6245193c1c8a9e3c028edb71f50ed891",
+      "blockHeight": 3884445,
+      "completedAt": "2026-12-17T22:06:11.558Z"
+    },
+    "register-check:thothBanList:slot6": {
+      "contract": "ClearanceRegistry",
+      "circuit": "register_check",
+      "slot": 6,
+      "checkAddress": "975def0d8e85380094167d4671aa0150bb64d1a0d44fcc5c41117c8f0eb9e941",
+      "transactionId": "00dd09c1d10339bd2034822e68c4ae814412b07846bfc044067faf9a7d664e04b3",
+      "blockHeight": 3884449,
+      "completedAt": "2026-12-17T22:06:42.520Z"
+    },
+    "define-profile:thoth-pilot": {
+      "contract": "ClearanceRegistry",
+      "circuit": "define_profile",
+      "profileName": "thoth-pilot",
+      "minLevels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "shelfLifeSeconds": 86400,
+      "transactionId": "00f1b991b8ba0b088ec599c2e2c9b83c653e07cef8b3f3a2f00cd1df6c27c9f766",
+      "blockHeight": 3884453,
+      "completedAt": "2026-12-17T22:07:01.984Z"
+    },
+    "define-profile:standard+thoth": {
+      "contract": "ClearanceRegistry",
+      "circuit": "define_profile",
+      "profileName": "standard+thoth",
+      "minLevels": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      "shelfLifeSeconds": 86400,
+      "transactionId": "00d9b655b3acde250becfe66490e128c8e814e0393df097232b3a83f32b8f5a4c9",
+      "blockHeight": 3884456,
+      "completedAt": "2026-12-17T22:07:20.716Z"
+    }
+  },
+  "e2eSmoke": {
+    "submitScreeningClaim": {
+      "transactionId": "0087aabe50a5e6405baadb1afbdb22f528a52b32ce1bb6b1f5f287b0ec245f47c2",
+      "blockHeight": 3884460,
+      "nullifierHex": "f8bed86e8a14ec4259650cc7ea766e075c9eed15a3b978455d42792815bb53ce",
+      "attestorSlots": [
+        0,
+        1
+      ],
+      "listVersion": 20261217,
+      "completedAt": "2026-12-17T22:07:43.822Z"
+    },
+    "proveNotListed": {
+      "transactionId": "006a8f48373d1df41c4659ab05003fed8abed7104623f533581f935372a4e46e81",
+      "blockHeight": 3884465,
+      "ticketHex": "64a8fee2ab27d9da98999d9b476880b998eae1ec92aa95168806885e34c70f9d",
+      "issuedAt": 1797545203,
+      "completedAt": "2026-12-17T22:08:18.202Z"
+    },
+    "grantClearance": {
+      "profileName": "thoth-pilot",
+      "transactionId": "006018571062fde1f9f63c5bc6af93da766181b4c67178f466e5eaada07961f90b",
+      "blockHeight": 3884469,
+      "ticketHex": "64a8fee2ab27d9da98999d9b476880b998eae1ec92aa95168806885e34c70f9d",
+      "clearanceIdHex": "c2667f52808d093a9e9c15f1b3d3af3c7e8639317024b97c1a543be2edc2eb28",
+      "validUntil": 1797548750,
+      "completedAt": "2026-12-17T22:08:38.334Z"
+    },
+    "indexerVerification": {
+      "thothPassRecorded": true,
+      "clearanceRecorded": true,
+      "slot6Verified": true,
+      "slots0to4Unchanged": true,
+      "verifiedAt": "2026-12-17T22:08:39.313Z"
+    }
+  },
+  "updatedAt": "2026-12-17T22:08:39.314Z"
+}

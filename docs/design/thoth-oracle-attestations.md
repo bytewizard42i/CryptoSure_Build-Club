@@ -143,6 +143,15 @@ What the pilot does **not** make real, and why:
 
 Every simulated step in the demonstration remains labelled as such.
 
+### 5.3 Live on Midnight Preprod (Slot 6, Dec 17, 2026)
+
+`ThothBanListCheck` (`oracles/thoth/contracts/ThothBanListCheck.compact`, `V=2, W=1, N=2, M=3`, zero operator role, 7 impure circuits) is deployed and verified live on Midnight Preprod without modifying slots `0–4` ([full non-secret manifest](../../deploy/deployments/preprod-slot6.json)):
+
+- **Contract address:** `975def0d8e85380094167d4671aa0150bb64d1a0d44fcc5c41117c8f0eb9e941` (block `3,884,441`)
+- **Wired to Slot 6:** `ClearanceRegistry.register_check(6, …)` (block `3,884,449`)
+- **Profiles defined:** `thoth-pilot` (`[0,0,0,0,0,0,1,0]`, block `3,884,453`) and `standard+thoth` (`[1,1,1,1,1,0,1,0]`, block `3,884,456`)
+- **Cross-contract E2E confirmed:** `submit_screening_claim` (block `3,884,460`) → `prove_not_listed` (block `3,884,465`) → `ClearanceRegistry.grant_clearance("thoth-pilot")` (block `3,884,469`)
+
 ## Sources
 
 - Reference demo reviewed: [`bytewizard42i/oracle-test-johns-copy`](https://github.com/bytewizard42i/oracle-test-johns-copy) (`README.md`, `contract/src/thoth/attestation.compact`, `contract/src/thoth/attestor_registry.compact`, `contract/src/p2p_lending.compact`, `contract/src/lending.ts`, `contract/src/attest.ts`, `network/attestors.ts`)

@@ -134,6 +134,7 @@ All eight contracts, 19 wiring steps, holder-key rotation, external maintenance-
 | `PolicyBinder` (active gen-2) | `ce9bf04ac69c3e5d6441cda2b889f3c4fe8451bbed27d6f5916c72ee9ead733d` | 3,778,585 |
 | `PolicyBinder` (retired gen-1) | `6b8ed5e579d0740e94ca569b674c3a73ac4cb47c5dd7c9a157310a30ddc39b6f` | 3,778,323 |
 | 5 check contracts (`BanList`…`WalletControl`) | See [`deploy/deployments/preprod.json`](deploy/deployments/preprod.json) | 3,778,195–3,778,314 |
+| `ThothBanListCheck` (Slot 6 pilot, Dec 17) | `975def0d8e85380094167d4671aa0150bb64d1a0d44fcc5c41117c8f0eb9e941` ([record](deploy/deployments/preprod-slot6.json)) | 3,884,441 |
 
 ### What is real and what is simulated
 
@@ -169,6 +170,7 @@ config/program.json       slots, profiles, cover classes, regions
 fixtures/                 synthetic answers for the mock providers
 tests/                    contract-level and protocol-level tests
 deploy/                   network deployment tooling and real wallet signatures (see its own README)
+oracles/thoth/            standalone Slot-6 ThothBanListCheck pilot (2-of-3 attestation, no AGPL zk-tls)
 docs/                     design notes, Build Club homework, pitch resources (see docs/README.md)
 ```
 

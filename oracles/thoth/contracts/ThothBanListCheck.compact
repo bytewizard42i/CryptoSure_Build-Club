@@ -1,0 +1,154 @@
+// ============================================================================
+// ThothBanListCheck.compact — Phase T1 Pilot Check Contract (Slot 6)
+// "Has this wallet passed a fresh, 2-of-3 zkTLS-attested ban-list screen?"
+// ============================================================================
+//
+// ONE JOB
+//   Upgrade CryptoSure's single-operator BanListCheck (slot 0) to a trustless
+//   2-of-3 Thoth zkTLS check contract that implements the EXACT same
+//   `require_pass(ticket, min_level): Uint<64>` slot interface consumed by
+//   CryptoSure's live Preprod ClearanceRegistry (ccb99752...), PolicyBinder
+//   (ce9bf04a...), and PairReceipt (bd75d9e6...) without modifying any of them.
+//
+// CLAIM LAYOUT (Thoth @txpipe/thoth-contracts@0.2.0):
+//   V = 2 numeric value slots:
+//     values[0] = screening verdict (1 = clear, 0 = listed)
+//     values[1] = listVersion (Uint<64>, e.g. 20261217, checked >= floor)
+//   W = 1 byte slot (32 bytes):
+//     byteValues[0] = keyed walletHash bound in the HTTP JSON response body,
+//                     matched in-circuit against `sealed_in_ticket.walletHash`
+//   N = 2 threshold out of M = 3 sealed attestor Jubjub public keys.
+//
+// TWO-TRANSACTION PROVING SPLIT (keeps proving keys well inside 4 GB RAM):
+//   Tx 1: `submit_screening_claim()` -> `A_verifyAttestation()` ONLY.
+//   Tx 2: `prove_not_listed(ticket, nullifier, issued_at)` -> opens ticket,
+//         opens vaulted claim via `A_openClaim`, checks verdict + listVersion
+//         + walletHash, and stamps a standard `PassRecord`.
+//
+// SECURITY INVARIANTS:
+//   - Zero raw PII: only a verdict, a list version, and a keyed walletHash.
+//   - Zero single operator: 2-of-3 Thoth attestors replace lib/Operator.
+//   - Upstream #172 (one fact -> many claims): uniqueness stays enforced by
+//     `passes: Map<ticket, PassRecord>` and `PolicyBinder.bindingNullifiers`.
+//   - Upstream #304 (claimsVault exported): ONLY `A_verifyAttestation()` may
+//     mutate `A_claimsVault` (enforced by scripts/check-vault-writes.mjs).
+//   - Key rotation: attestor keys are `sealed`; rotating keys means deploying
+//     V(n+1) and calling `ClearanceRegistry.register_check(6, V(n+1))`.
+// ============================================================================
+
+pragma language_version >= 0.22 && <= 0.28;
+
+import CompactStandardLibrary;
+
+//           V=2 numeric  W=1 byte  N=2 threshold  M=3 registry slots
+import "attestation"<2, 1, 2, 3> prefix A_;
+
+import "attestor_registry"<3> prefix R_;
+
+// Reuse CryptoSure's exact live Gen-2 library files via COMPACT_PATH
+// (no copy/fork of Common, Ticket, or Pass semantics).
+include "Common";
+include "Ticket";
+
+// Provably no operator role: 2-of-3 Thoth attestors replace the single
+// operator. Pass.compact's `revoke_pass` calls `assert_is_admin_or_operator()`,
+// which here restricts emergency pass revocation strictly to an admin.
+circuit assert_is_admin_or_operator(): [] {
+  assert_is_admin();
+}
+
+include "Pass";
+
+export { A_Claim, A_ClaimEntry };
+
+export { A_appId, A_freshnessWindow, A_maxWindow, A_policyHashes, A_claimsVault };
+
+// Screening results from list editions older than this floor are rejected.
+export ledger minAcceptedListVersion: Uint<64>;
+
+// Deploy-time Thoth configuration witnesses, sealed once in the constructor.
+witness seedAppId(): Bytes<32>;
+
+witness seedFreshnessWindow(): Uint<64>;
+
+witness seedMaxWindow(): Uint<64>;
+
+witness seedPolicies(): Vector<1, Bytes<32>>;
+
+// `first_admin` is derive_role_key(deployer_secret), matching BanListCheck.
+constructor(first_admin: Bytes<32>) {
+  install_first_admin(first_admin);
+  minAcceptedListVersion = 0;
+  shelfLifeSeconds = 86400; // 24 hours, matching BanListCheck
+  A_appId = disclose(seedAppId());
+  A_freshnessWindow = disclose(seedFreshnessWindow());
+  A_maxWindow = disclose(seedMaxWindow());
+  for (const policyHash of seedPolicies()) {
+    A_policyHashes.insert(disclose(policyHash));
+  }
+  R_initRegistry();
+}
+
+// ADMIN: raise the minimum accepted screening list version after a refresh.
+export circuit set_min_list_version(version: Uint<64>): [] {
+  assert_is_admin();
+  const v = disclose(version);
+  assert(v >= minAcceptedListVersion, "The list version floor cannot go backwards");
+  minAcceptedListVersion = v;
+}
+
+// HOLDER (Tx 1): verify 2-of-3 Jubjub Schnorr attestor signatures, appId,
+// sealed policyHash, observation window, holder commitment, and replay guard,
+// then vault the claim under its nullifier.
+export circuit submit_screening_claim(): [] {
+  A_verifyAttestation();
+}
+
+// HOLDER (Tx 2): open both the caller's Ticket and their previously vaulted
+// Thoth claim, enforce our screening predicate in-circuit, and stamp a
+// standard PassRecord (level 1) consumable by ClearanceRegistry.require_pass.
+export circuit prove_not_listed(
+  ticket: Bytes<32>,
+  nullifier: Bytes<32>,
+  issued_at: Uint<64>
+): [] {
+  const t = disclose(ticket);
+  const sealed_in_ticket = open_own_ticket(t);
+
+  const key = disclose(nullifier);
+  const obs = A_openClaim(key);
+
+  assert(obs.present[0], "Screening verdict slot[0] not present");
+  assert(obs.values[0] == 1, "Wallet did not pass screening");
+
+  assert(obs.present[1], "List version slot[1] not present");
+  assert(disclose(obs.values[1] >= minAcceptedListVersion), "The screening result is stale");
+
+  assert(obs.bytePresent[0], "Wallet hash byteSlot[0] not present");
+  assert(obs.byteValues[0] == sealed_in_ticket.walletHash, "Claim walletHash does not match ticket");
+
+  // Bound the pass expiry by the EARLIER of `issued_at + shelfLifeSeconds`
+  // and the vaulted claim's `windowEnd + A_freshnessWindow`. `windowEnd` is
+  // already public in `A_claimsVault`, so no extra witness field is disclosed.
+  const vaulted = A_claimsVault.lookup(key);
+  const evidence_expires_at = (vaulted.windowEnd + A_freshnessWindow) as Uint<64>;
+  record_pass(t, 1, pass_expiry(disclose(issued_at), evidence_expires_at));
+}
+
+// Pure helpers exported for off-chain/on-chain parity verification in tests
+// and the Node collector (generate zero ZK proving/verifier keys).
+export pure circuit message(claim: A_Claim): Vector<7, Field> {
+  return A_buildMessage(claim);
+}
+
+export pure circuit nullifierOf(claim: A_Claim): Bytes<32> {
+  return A_nullifierOf(claim);
+}
+
+export pure circuit holderOf(secret: Bytes<32>): Field {
+  return A_holderOf(secret);
+}
+
+export pure circuit holderCommitment(secret: Bytes<32>): Bytes<32> {
+  return A_holderCommitment(secret);
+}

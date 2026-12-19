@@ -51,6 +51,7 @@ see the root [`README.md`](../README.md).
 | [`../deploy/deployments/archive/README.md`](../deploy/deployments/archive/README.md) | Retired Nov 2026 demo-key Preview deployment note |
 | [`../protocol/providers/README.md`](../protocol/providers/README.md) | Provider black-box interface |
 | [`../contracts/legacy/README.md`](../contracts/legacy/README.md) | Retired single-contract `WalletBinder` archive note |
+| [`../oracles/thoth/README.md`](../oracles/thoth/README.md) | Standalone Slot-6 `ThothBanListCheck` 2-of-3 pilot (live on Preprod, no AGPL `zk-tls`) |
 | [`../MIDNIGHT_SOURCE_POLICY.md`](../MIDNIGHT_SOURCE_POLICY.md) | Midnight toolchain & docs verification policy |
 
 > *CryptoSure is a pre-licensing technology build on Midnight Preprod. Nothing here is an offer or solicitation of insurance, nor legal, actuarial, or insurance advice.*
