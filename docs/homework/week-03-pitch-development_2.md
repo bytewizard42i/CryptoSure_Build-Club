@@ -41,7 +41,7 @@ We will do one thing, insure crypto in wallets, and do it right.
 - **Problem:** crypto insurance exists but is narrow. It reaches large custodians and insurer-co-signed bitcoin vaults, because insurers trust a wallet only by collecting the owner's data or holding a key.
 - **Who has it:** businesses holding their own crypto in their own wallets, first. Then custodians and exchanges below the size the big facilities serve, and self-custody individuals.
 - **What we built:** defined wallet and transfer coverage, earned through three certifications. WalletBinder, a compiled Compact contract, proves sanctions, KYC and jurisdiction today. Multi-sig certification is designed, not built.
-- **Product-market fit:** a regulated institution gets KYC, sanctions and jurisdiction assurance built in; the client keeps identity and holdings confidential; covered transfers are secured by a quorum. Untested with carriers or customers. See the [market analysis](./week-03-market-analysis.md).
+- **Product-market fit:** a regulated institution gets KYC, sanctions and jurisdiction assurance built in; the client keeps identity and holdings confidential; covered transfers are secured by a quorum. Untested with carriers or customers. See the market analysis (`week-03-market-analysis.md`, internal draft).
 - **Why us:** insurance-first discipline, certification instead of collection or co-signing, and a Pennsylvania-first carrier-backed path that complements existing capacity instead of competing with it.
 
 ## The three certifications
@@ -88,9 +88,9 @@ Each of these changes the script if wrong.
 ## Sources this pitch draws on
 
 - [Week 2: Problem and Solution](./week-02-problem-and-solution.md)
-- [Week 3: Market Analysis](./week-03-market-analysis.md), which carries the external sources for every figure in the script
+- Week 3: Market Analysis (`week-03-market-analysis.md`, internal draft), which carries the external sources for every figure in the script
 - [Pitch resources](../pitch-resources/README.md)
-- [WalletBinder contract](../../contracts/WalletBinder.compact)
+- [WalletBinder contract (legacy archive)](../../contracts/legacy/WalletBinder.compact)
 
 *Not an offer of insurance. CryptoSure is a pre-licensing company building a
 proof of concept.*

@@ -169,7 +169,7 @@ config/program.json       slots, profiles, cover classes, regions
 fixtures/                 synthetic answers for the mock providers
 tests/                    contract-level and protocol-level tests
 deploy/                   network deployment tooling and real wallet signatures (see its own README)
-docs/                     design notes, Build Club homework, pitch resources
+docs/                     design notes, Build Club homework, pitch resources (see docs/README.md)
 ```
 
 ## See it

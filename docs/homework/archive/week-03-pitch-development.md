@@ -92,9 +92,9 @@ not be invented in advance.
 
 ## Sources this pitch draws on
 
-- [Week 2: Problem and Solution](./week-02-problem-and-solution.md)
-- [Pitch resources](../pitch-resources/README.md)
-- [WalletBinder contract](../../contracts/WalletBinder.compact)
+- [Week 2: Problem and Solution](../week-02-problem-and-solution.md)
+- [Pitch resources](../../pitch-resources/README.md)
+- [WalletBinder contract (legacy archive)](../../../contracts/legacy/WalletBinder.compact)
 
 *Not an offer of insurance. CryptoSure is a pre-licensing company building a
 proof of concept.*
