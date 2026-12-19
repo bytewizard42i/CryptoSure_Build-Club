@@ -72,7 +72,7 @@ Step 1 of Client Onboarding offers four pre-selected Test-Town personas with Mid
 2. **Live Midnight Preprod wiring (Docker + `cryptosure-proof-server` on port `6300`):**
    - Run `npm run deploy -- --network preprod` to submit only the 9 new `define_cover_class` transactions on active gen-2 `PolicyBinder` (`ce9bf04a…`) and record them in `deploy/deployments/preprod.json`.
    - Run Preprod clearances & policy bindings for `mei-lin-zhao`, `nightowl-data-systems`, and `quarry-street-exchange` (`theo-brandt` is already bound and proven in gen-2), recording confirmed tx hashes and block heights.
-3. **Frontend verification:** Run `npm run verify:mode-parity` in `frontend-demoland` (`test` + `build:demo` + `build:testwired` + `build:real`) and `npm test && npm run build` in `frontend-landing`.
+3. **Frontend verification:** Run `npm run verify:mode-parity` in `frontend-TestWired` (`test` + `build:demo` + `build:testwired` + `build:real`) and `npm test && npm run build` in `frontend-landing`.
 
 ---
 
